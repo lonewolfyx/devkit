@@ -7,8 +7,11 @@
   "author": "lonewolfyx",
   "license": "MIT",
   "scripts": {
-    "dev": "mygo dev",
-    "build": "mygo build"
+    "dev": "make dev",
+    "dev:port": "make dev APP=port",
+    "build": "make build",
+    "build:devkit": "make build-app APP=devkit",
+    "build:port": "make build-app APP=port"
   },
   "packageManager": "pnpm@11.24.0",
   "type": "module",

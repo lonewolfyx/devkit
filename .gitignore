@@ -1,6 +1,6 @@
 .DS_Store
-/build/
-/.mygo/
+build/
+.mygo/
 .build/
 .swiftpm/
 *.xcuserstate

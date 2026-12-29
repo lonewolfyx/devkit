@@ -1,0 +1,6 @@
+{
+  "name": "DevKit",
+  "identifier": "com.lonewolfyx.devkit",
+  "version": "0.1.2",
+  "out": "build"
+}

@@ -1,0 +1,79 @@
+lockfileVersion: '9.0'
+
+settings:
+  autoInstallPeers: true
+  excludeLinksFromLockfile: false
+
+importers:
+
+  .:
+    devDependencies:
+      mygo-cli:
+        specifier: 1.0.0-beta.17
+        version: 1.0.0-beta.17
+
+packages:
+
+  '@egoist/mygo-cli-darwin-arm64@1.0.0-beta.17':
+    resolution: {integrity: sha512-F4g9LAu+AhPzPQHmXRx7GkZsERTEhWvyu4uGts1DichesP12RlY1m3XKzXp7EI9DVmCyu1d3FQ4CCcEdkDm3qQ==}
+    cpu: [arm64]
+    os: [darwin]
+
+  '@egoist/mygo-cli-darwin-x64@1.0.0-beta.17':
+    resolution: {integrity: sha512-cvj5KIfuHqcE8lVdkS25eTEsIHhy9/GEreK+bpgazZALqpIGxSaB7ATMtKP8brasehfGSCjUrmxE3sbiDjvIvg==}
+    cpu: [x64]
+    os: [darwin]
+
+  '@egoist/mygo-cli-linux-arm64@1.0.0-beta.17':
+    resolution: {integrity: sha512-/pFSyJioH2hSrfByExmymkQWBJLatAgZ8IYyySgajxyCfN/ZUPGZL9I2PgHv5Nn0EZ43LaexeWtei5BW+x7mLA==}
+    cpu: [arm64]
+    os: [linux]
+
+  '@egoist/mygo-cli-linux-x64@1.0.0-beta.17':
+    resolution: {integrity: sha512-ZAh2BrBQ+pCKRQZQXzbSwz+dk0vnChsqKs8HxPLv4ElzaCHkF4B+8ZAzHS5HfjBWDwhlGG3Mrl3ykXhtg1CETQ==}
+    cpu: [x64]
+    os: [linux]
+
+  '@egoist/mygo-cli-win32-arm64@1.0.0-beta.17':
+    resolution: {integrity: sha512-jYmf9zDOLR3KBAEw4pxkZuECqvow6ALw9RiwYRGnVjgqktdU2zUByckBypBrUgG+bt+lt/fbhFOC7LxEypgySA==}
+    cpu: [arm64]
+    os: [win32]
+
+  '@egoist/mygo-cli-win32-x64@1.0.0-beta.17':
+    resolution: {integrity: sha512-jsviHtiRkixokdVEgWZGjDLmypzgoj+1eQ0KRB69oBTugz4biVUx6tqqQorAgKKoIEu45OZ4d8tIaU3MUb8pjw==}
+    cpu: [x64]
+    os: [win32]
+
+  mygo-cli@1.0.0-beta.17:
+    resolution: {integrity: sha512-DhMguN38tQ1jO57CngXJDBMc8FOzrrH9B3A4hgF+2EXODEw1cZB32OAs76IVxfH5Jf9nuck8E39oT94ACBacsQ==}
+    engines: {node: '>=18'}
+    hasBin: true
+
+snapshots:
+
+  '@egoist/mygo-cli-darwin-arm64@1.0.0-beta.17':
+    optional: true
+
+  '@egoist/mygo-cli-darwin-x64@1.0.0-beta.17':
+    optional: true
+
+  '@egoist/mygo-cli-linux-arm64@1.0.0-beta.17':
+    optional: true
+
+  '@egoist/mygo-cli-linux-x64@1.0.0-beta.17':
+    optional: true
+
+  '@egoist/mygo-cli-win32-arm64@1.0.0-beta.17':
+    optional: true
+
+  '@egoist/mygo-cli-win32-x64@1.0.0-beta.17':
+    optional: true
+
+  mygo-cli@1.0.0-beta.17:
+    optionalDependencies:
+      '@egoist/mygo-cli-darwin-arm64': 1.0.0-beta.17
+      '@egoist/mygo-cli-darwin-x64': 1.0.0-beta.17
+      '@egoist/mygo-cli-linux-arm64': 1.0.0-beta.17
+      '@egoist/mygo-cli-linux-x64': 1.0.0-beta.17
+      '@egoist/mygo-cli-win32-arm64': 1.0.0-beta.17
+      '@egoist/mygo-cli-win32-x64': 1.0.0-beta.17

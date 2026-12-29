@@ -1,0 +1,7 @@
+.DS_Store
+/build/
+/.mygo/
+.build/
+.swiftpm/
+*.xcuserstate
+node_modules

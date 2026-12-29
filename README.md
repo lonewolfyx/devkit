@@ -1,11 +1,11 @@
-# DevKit 与 Port
+# DevKit 与 PortKit
 
 两个独立的 macOS 应用，均使用 [MyGo](https://mygo.run/zh)、SwiftUI 和 AppKit，最低支持 macOS 13。应用各自拥有入口、配置、图标和原生模块，共用仓库根目录的 Go 依赖。
 
 | 应用 | 目录 | 版本 | 应用标识符 |
 | --- | --- | --- | --- |
 | DevKit | `packages/devkit` | 0.1.2 | `com.lonewolfyx.devkit` |
-| Port | `packages/port` | 0.1.0 | `com.lonewolfyx.port` |
+| PortKit | `packages/portkit` | 0.1.0 | `com.lonewolfyx.portkit` |
 
 ## 打开应用
 
@@ -13,16 +13,16 @@
 
 ```sh
 open "packages/devkit/build/darwin-$(go env GOARCH)/DevKit.app"
-open "packages/port/build/darwin-$(go env GOARCH)/Port.app"
+open "packages/portkit/build/darwin-$(go env GOARCH)/PortKit.app"
 ```
 
 本机测试包使用临时签名，未进行 Developer ID 签名和 Apple 公证。运行已构建的应用无需安装 Go 或 Xcode。
 
-## Port
+## PortKit
 
-Port 通过系统 `lsof` 查看当前账户可见的 TCP 监听和 UDP 本地绑定。可按协议筛选、按列排序，或用 ⌘F 搜索端口、进程和 PID。⌘R 手动刷新，顶部开关可在窗口活跃时每 5 秒刷新。
+PortKit 通过系统 `lsof` 查看当前账户可见的 TCP 监听和 UDP 本地绑定。可按范围和协议筛选、按列排序，或用 ⌘F 搜索端口、进程、PID 和路径。⌘R 或底部状态栏按钮可手动刷新。在设置中可切换外观，或开启窗口活跃时每 5 秒自动刷新。
 
-选择一行查看进程路径，右键复制本地地址或 PID。结束进程前，确认框会列出同一进程的相关端口。Port 复核用户、进程启动时间、可执行路径和端口后发送 SIGTERM，再检查端口是否释放。Port 不提权、不强制结束进程。
+列表显示进程工作目录，右键可复制本地地址、PID、项目路径或可执行文件路径。结束进程前，确认框会列出同一进程的相关端口。PortKit 复核用户、进程启动时间、可执行路径和端口后发送 SIGTERM，再检查端口是否释放。PortKit 不提权、不强制结束进程。
 
 ## DevKit
 
@@ -60,19 +60,19 @@ JetBrains 安装包保存在 `~/Downloads/DevKit/`，用户自行挂载并安装
 项目固定使用 [MyGo v1.0.0-beta.18](https://github.com/egoist/mygo/tree/v1.0.0-beta.18) 与 Go 1.27.3。使用支持自动获取工具链的 Go 和 Swift 6 工具链即可构建，首次需要网络访问 Go 模块代理。无需 Node.js 或 WebView。
 
 ```sh
-make dev                 # DevKit 开发模式
-make dev APP=port        # Port 开发模式
-make run                 # 构建并打开 DevKit
-make run APP=port        # 构建并打开 Port
-make build               # 构建两个应用
-make build-app APP=port  # 单独构建 Port，APP=devkit 可单独构建 DevKit
-make test                # 本地单元和集成测试
-make check               # 检查两个 Swift 原生模块，运行 Go vet 和并发检测
-make live                # 在线核对 6 个 JetBrains 下载源
-make package             # 验证签名，在各自 build 目录生成 ZIP
+make dev                    # DevKit 开发模式
+make dev APP=portkit        # PortKit 开发模式
+make run                    # 构建并打开 DevKit
+make run APP=portkit        # 构建并打开 PortKit
+make build                  # 构建两个应用
+make build-app APP=portkit  # 单独构建 PortKit，APP=devkit 可单独构建 DevKit
+make test                   # 本地单元和集成测试
+make check                  # 检查两个 Swift 原生模块，运行 Go vet 和并发检测
+make live                   # 在线核对 6 个 JetBrains 下载源
+make package                # 验证签名，在各自 build 目录生成 ZIP
 ```
 
-也可以在对应应用目录运行 `go tool mygo dev` 或 `go tool mygo build -skip-dmg`。根目录的 `pnpm dev`、`pnpm dev:port` 和 `pnpm build` 调用相同的 Make 目标。
+也可以在对应应用目录运行 `go tool mygo dev` 或 `go tool mygo build -skip-dmg`。根目录的 `pnpm dev`、`pnpm dev:portkit`、`pnpm build` 和 `pnpm build:portkit` 调用相同的 Make 目标。
 
 测试仅向测试启动的子进程发送退出请求。软件安装测试使用临时代替程序核对命令参数，下载测试使用内存中的样本校验取消、同名保护、校验失败处理和记录恢复。
 
@@ -80,8 +80,8 @@ make package             # 验证签名，在各自 build 目录生成 ZIP
 | --- | --- |
 | `packages/devkit/internal/devkit` | 软件目录、命令检测、任务执行和下载校验 |
 | `packages/devkit/modules/desktop` | DevKit 的 MyGo 接口和 SwiftUI 页面 |
-| `packages/port/internal/ports` | 端口扫描、进程身份校验和退出请求 |
-| `packages/port/modules/ports` | Port 的 MyGo 接口和 SwiftUI 窗口 |
+| `packages/portkit/internal/ports` | 端口扫描、进程身份校验和退出请求 |
+| `packages/portkit/modules/ports` | PortKit 的 MyGo 接口和 SwiftUI 窗口 |
 | `packages/shared` | 两个应用共用的 SwiftUI 组件 |
 
 各应用的 `main.go` 管理窗口、菜单和单实例，`mygo.json` 配置打包信息，`resources` 存放应用资源。修改原生接口后，运行 `make check` 让 MyGo 重新生成 Go 和 Swift 绑定。图标和专题插画见[美术资源说明](docs/artwork.md)。

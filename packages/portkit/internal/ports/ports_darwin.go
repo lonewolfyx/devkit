@@ -16,7 +16,7 @@ import (
 	"time"
 
 	"github.com/ebitengine/purego"
-	"github.com/lonewolfyx/devkit/packages/port/modules/ports"
+	"github.com/lonewolfyx/devkit/packages/portkit/modules/ports"
 	"golang.org/x/sys/unix"
 )
 
@@ -69,7 +69,7 @@ func parseSockets(data []byte) []ports.Listener {
 	return entries
 }
 
-func socketList(ctx context.Context, proto string) ([]ports.Listener, error) {
+func socketList(ctx context.Context, proto string) (ports.Snapshot, error) {
 	args := []string{"-nP", "-i" + proto, "-FpcPnt"}
 	if proto == "TCP" {
 		args = append(args, "-sTCP:LISTEN")
@@ -77,16 +77,46 @@ func socketList(ctx context.Context, proto string) ([]ports.Listener, error) {
 	cmd := exec.CommandContext(ctx, "/usr/sbin/lsof", args...)
 	data, err := cmd.Output()
 	if ctx.Err() != nil {
-		return nil, ctx.Err()
+		return ports.Snapshot{}, ctx.Err()
 	}
 	if err != nil {
 		var exit *exec.ExitError
 		if errors.As(err, &exit) && exit.ExitCode() == 1 && len(exit.Stderr) == 0 && len(data) == 0 {
-			return nil, nil
+			return ports.Snapshot{}, nil
 		}
-		return nil, fmt.Errorf("无法读取本机 %s 端口：%w", proto, err)
+		return ports.Snapshot{}, fmt.Errorf("无法读取本机 %s 端口：%w", proto, err)
 	}
-	return parseSockets(data), nil
+	return ports.Snapshot{
+		Listeners: parseSockets(data),
+		RawLines:  bytes.Count(data, []byte("\n")),
+	}, nil
+}
+
+// Query cwd separately because lsof's socket filter excludes directory records.
+func workingDirectories(ctx context.Context, pids []string) map[int]string {
+	if len(pids) == 0 {
+		return nil
+	}
+	cmd := exec.CommandContext(ctx, "/usr/sbin/lsof", "-nP", "-a", "-p", strings.Join(pids, ","), "-d", "cwd", "-Fpn")
+	data, _ := cmd.Output()
+	paths := make(map[int]string)
+	var pid int
+	lines := bufio.NewScanner(bytes.NewReader(data))
+	for lines.Scan() {
+		line := lines.Text()
+		if len(line) < 2 {
+			continue
+		}
+		switch line[0] {
+		case 'p':
+			pid, _ = strconv.Atoi(line[1:])
+		case 'n':
+			if filepath.IsAbs(line[1:]) {
+				paths[pid] = line[1:]
+			}
+		}
+	}
+	return paths
 }
 
 // ps -o comm can be just "node" when the shell launches a tool via PATH.
@@ -128,31 +158,35 @@ func protected(path string) bool {
 	return false
 }
 
-func (s *Service) Ports(ctx context.Context) ([]ports.Listener, error) {
+func (s *Service) Ports(ctx context.Context) (ports.Snapshot, error) {
 	ctx, cancel := context.WithTimeout(ctx, 6*time.Second)
 	defer cancel()
-	list, err := socketList(ctx, "TCP")
+	tcp, err := socketList(ctx, "TCP")
 	if err != nil {
-		return nil, err
+		return ports.Snapshot{}, err
 	}
 	udp, err := socketList(ctx, "UDP")
 	if err != nil {
-		return nil, err
+		return ports.Snapshot{}, err
 	}
-	list = append(list, udp...)
+	list := append(tcp.Listeners, udp.Listeners...)
 	type meta struct {
 		id, path string
 		owned    bool
 	}
 	proc := map[int]meta{}
+	var pids []string
 	for _, socket := range list {
 		if _, ok := proc[socket.PID]; !ok {
 			id, owned := processIdentity(socket.PID)
 			proc[socket.PID] = meta{id, executablePath(socket.PID), owned}
+			pids = append(pids, strconv.Itoa(socket.PID))
 		}
 	}
+	directories := workingDirectories(ctx, pids)
 	for i := range list {
 		item := &list[i]
+		item.Directory = directories[item.PID]
 		item.Executable = proc[item.PID].path
 		item.Identity = proc[item.PID].id
 		item.CanStop = proc[item.PID].owned && !protected(item.Executable)
@@ -172,7 +206,7 @@ func (s *Service) Ports(ctx context.Context) ([]ports.Listener, error) {
 		}
 		return strings.Compare(a.Address, b.Address)
 	})
-	return list, ctx.Err()
+	return ports.Snapshot{Listeners: list, RawLines: tcp.RawLines + udp.RawLines}, ctx.Err()
 }
 
 // Only the original, still-listening, user-owned process may receive SIGTERM.
@@ -181,11 +215,15 @@ func (s *Service) Terminate(ctx context.Context, requested ports.Listener) (stri
 	if requested.PID <= 1 || requested.Identity == "" || !requested.CanStop {
 		return "", errors.New("系统进程或没有足够权限，无法结束")
 	}
-	list, err := s.Ports(ctx)
+	snapshot, err := s.Ports(ctx)
 	if err != nil {
 		return "", err
 	}
-	if !slices.Contains(list, requested) {
+	// The working directory can change independently of the listening socket.
+	if !slices.ContainsFunc(snapshot.Listeners, func(current ports.Listener) bool {
+		current.Directory = requested.Directory
+		return current == requested
+	}) {
 		return "", errors.New("端口或进程信息已改变，请刷新后重试")
 	}
 	id, owned := processIdentity(requested.PID)
@@ -208,11 +246,11 @@ func (s *Service) Terminate(ctx context.Context, requested ports.Listener) (stri
 			break
 		}
 	}
-	list, err = s.Ports(ctx)
+	snapshot, err = s.Ports(ctx)
 	if err != nil {
 		return "已发送退出请求，请刷新确认端口状态", nil
 	}
-	for _, l := range list {
+	for _, l := range snapshot.Listeners {
 		if l.Proto == requested.Proto && l.Port == requested.Port {
 			return fmt.Sprintf("已请求退出，端口 %d 仍有进程占用", l.Port), nil
 		}

@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/lonewolfyx/devkit/packages/port/modules/ports"
+	"github.com/lonewolfyx/devkit/packages/portkit/modules/ports"
 )
 
 func TestParseSockets(t *testing.T) {
@@ -90,13 +90,13 @@ func TestStopOwnListener(t *testing.T) {
 		t.Fatal(err)
 	}
 	svc := &Service{}
-	list, err := svc.Ports(ctx)
+	snapshot, err := svc.Ports(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
 	var target ports.Listener
 	var foundUDP bool
-	for _, row := range list {
+	for _, row := range snapshot.Listeners {
 		if row.PID != child.Process.Pid {
 			continue
 		}
@@ -109,6 +109,10 @@ func TestStopOwnListener(t *testing.T) {
 	}
 	if !foundUDP || !target.CanStop || target.PID != child.Process.Pid {
 		t.Fatalf("test listener unavailable %+v udp=%t", target, foundUDP)
+	}
+	cwd, err := os.Getwd()
+	if err != nil || target.Directory != cwd || snapshot.RawLines < len(snapshot.Listeners) {
+		t.Fatalf("unexpected directory or scan statistics: %q, %d lines", target.Directory, snapshot.RawLines)
 	}
 	stale := target
 	stale.Identity += ":different"

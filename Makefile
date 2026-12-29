@@ -1,12 +1,12 @@
 GO ?= go
 ARCH := $(shell $(GO) env GOARCH)
 APP ?= devkit
-APPS := devkit port
+APPS := devkit portkit
 devkit_NAME := DevKit
-port_NAME := Port
+portkit_NAME := PortKit
 
 ifeq ($(filter $(APP),$(APPS)),)
-$(error APP must be devkit or port)
+$(error APP must be devkit or portkit)
 endif
 
 NAME := $($(APP)_NAME)
@@ -18,7 +18,7 @@ BUNDLE := $(OUTPUT)/darwin-$(ARCH)/$(NAME).app
 
 build package:
 	$(MAKE) $@-app APP=devkit
-	$(MAKE) $@-app APP=port
+	$(MAKE) $@-app APP=portkit
 
 .PHONY: build-app package-app
 build-app:
@@ -35,7 +35,7 @@ test:
 
 check:
 	$(GO) tool mygo native check packages/devkit/modules/desktop
-	$(GO) tool mygo native check packages/port/modules/ports
+	$(GO) tool mygo native check packages/portkit/modules/ports
 	$(GO) vet ./...
 	$(GO) test -race -count=1 ./...
 

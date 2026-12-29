@@ -8,10 +8,10 @@
   "license": "MIT",
   "scripts": {
     "dev": "make dev",
-    "dev:port": "make dev APP=port",
+    "dev:portkit": "make dev APP=portkit",
     "build": "make build",
     "build:devkit": "make build-app APP=devkit",
-    "build:port": "make build-app APP=port"
+    "build:portkit": "make build-app APP=portkit"
   },
   "packageManager": "pnpm@11.24.0",
   "type": "module",

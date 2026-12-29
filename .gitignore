@@ -5,3 +5,4 @@
 .swiftpm/
 *.xcuserstate
 node_modules
+.idea

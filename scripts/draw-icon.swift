@@ -76,4 +76,4 @@ context.setLineWidth(0.72)
 drawStroke(prompt)
 
 let data = bitmap.representation(using: .png, properties: [:])!
-try data.write(to: URL(fileURLWithPath: "resources/icon.png"), options: .atomic)
+try data.write(to: URL(fileURLWithPath: "packages/devkit/resources/icon.png"), options: .atomic)

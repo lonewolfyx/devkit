@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 24 24">
+  <title>DevKit</title>
+  <defs>
+    <linearGradient id="gradient" gradientUnits="userSpaceOnUse" x1="3" y1="4" x2="21" y2="20">
+      <stop offset="0" stop-color="#f55e1c"/>
+      <stop offset="0.5" stop-color="#db2152"/>
+      <stop offset="1" stop-color="#8c0f45"/>
+    </linearGradient>
+    <path id="cube" d="M11.19869 2.44517
+      A1.65 1.65 0 0 1 12.80131 2.44517
+      L20.15131 6.52851 A1.65 1.65 0 0 1 21 7.97087
+      V16.02913 A1.65 1.65 0 0 1 20.15131 17.47149
+      L12.80131 21.55483 A1.65 1.65 0 0 1 11.19869 21.55483
+      L3.84869 17.47149 A1.65 1.65 0 0 1 3 16.02913
+      V7.97087 A1.65 1.65 0 0 1 3.84869 6.52851 Z"/>
+    <clipPath id="interior">
+      <use href="#cube"/>
+    </clipPath>
+  </defs>
+  <g fill="none" stroke="url(#gradient)" stroke-width="1.15" stroke-linecap="round" stroke-linejoin="round">
+    <path clip-path="url(#interior)" d="M3 7 L12 12 L21 7 M12 12 V22"/>
+    <use href="#cube"/>
+    <path stroke-width="0.72" d="M14.1 13.4 L16.6 15.4 L14.1 17.4 M13.9 19.24444 L19.1 16.35556"/>
+  </g>
+</svg>

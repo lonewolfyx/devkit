@@ -36,11 +36,10 @@ struct PortManager: View {
         let entries = results
         VStack(spacing: 14) {
             HStack(spacing: 16) {
-                Picker("协议", selection: $transport) {
-                    Text("全部").tag("全部")
-                    Text("TCP").tag("TCP")
-                    Text("UDP").tag("UDP")
-                }.labelsHidden().pickerStyle(.segmented).frame(width: 196)
+                SegmentedTabs(
+                    label: "协议", selection: $transport,
+                    options: [("全部", "全部"), ("TCP", "TCP"), ("UDP", "UDP")]
+                ).frame(width: 196)
                 Spacer()
                 if loading { ProgressView().controlSize(.small) }
                 HStack(spacing: 6) {

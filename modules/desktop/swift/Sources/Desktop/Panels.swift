@@ -188,11 +188,13 @@ struct SettingsPanel: View {
                 Spacer()
             }
             VStack(alignment: .leading, spacing: 14) {
-                Picker("外观", selection: $appearance) {
-                    Text("跟随系统").tag("system")
-                    Text("浅色").tag("light")
-                    Text("深色").tag("dark")
-                }.pickerStyle(.segmented)
+                HStack(spacing: 9) {
+                    Text("外观")
+                    SegmentedTabs(
+                        label: "外观", selection: $appearance,
+                        options: [("跟随系统", "system"), ("浅色", "light"), ("深色", "dark")]
+                    )
+                }
                 Divider()
                 Toggle("查看端口时，每 5 秒自动刷新", isOn: $autoRefresh).toggleStyle(.switch)
                 Divider()

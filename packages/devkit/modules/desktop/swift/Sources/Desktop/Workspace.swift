@@ -92,13 +92,20 @@ struct ProductCategory: Identifiable {
         ("产品与设计", ["图形设计", "产品与项目管理"]),
     ]
 
-    private static let aiSections: [(name: String, keys: [String])] = [
-        ("AI 编程助手", ["codex", "claude", "claude-desktop"]),
-        ("AI 配套服务", [
-            "zcode", "kiro", "antigravity-ide", "qoder", "qoder-cn", "trae-cn",
-            "qianwen", "workbuddy-ai",
-        ]),
-        ("AI 辅助工具", ["agentbar", "cc-switch"]),
+    private static let subcategories: [String: [(name: String, keys: [String])]] = [
+        "开发环境": [
+            ("前端", ["npm", "pnpm"]),
+            ("后端", ["mamp-free", "mamp"]),
+            ("运维", ["orbstack"]),
+        ],
+        "人工智能": [
+            ("AI 编程助手", ["codex", "claude", "claude-desktop"]),
+            ("AI 配套服务", [
+                "zcode", "kiro", "antigravity-ide", "qoder", "qoder-cn", "trae-cn",
+                "qianwen", "workbuddy-ai",
+            ]),
+            ("AI 辅助工具", ["agentbar", "cc-switch"]),
+        ],
     ]
 
     let backend: any Backend
@@ -154,18 +161,20 @@ struct ProductCategory: Identifiable {
     var librarySections: [ProductCategory]? {
         guard !isSearching else { return nil }
         if section == "all" { return categories }
-        guard section == "人工智能", let ai = categories.first(where: { $0.name == section }) else {
+        guard let groups = Self.subcategories[section],
+            let category = categories.first(where: { $0.name == section })
+        else {
             return nil
         }
 
-        var remaining = Dictionary(uniqueKeysWithValues: ai.products.map { ($0.key, $0) })
-        var sections = Self.aiSections.map { name, keys in
+        var remaining = Dictionary(uniqueKeysWithValues: category.products.map { ($0.key, $0) })
+        var sections = groups.map { name, keys in
             ProductCategory(
-                name: name, symbol: ai.symbol, products: keys.compactMap { remaining.removeValue(forKey: $0) })
+                name: name, symbol: category.symbol, products: keys.compactMap { remaining.removeValue(forKey: $0) })
         }
         if !remaining.isEmpty {
-            let others = ai.products.filter { remaining[$0.key] != nil }
-            sections.append(ProductCategory(name: "其他", symbol: ai.symbol, products: others))
+            let others = category.products.filter { remaining[$0.key] != nil }
+            sections.append(ProductCategory(name: "其他", symbol: category.symbol, products: others))
         }
         return sections.filter { !$0.products.isEmpty }
     }

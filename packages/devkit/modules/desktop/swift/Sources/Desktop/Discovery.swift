@@ -71,7 +71,7 @@ struct Discovery: View {
                     .foregroundColor(.blue).font(.system(size: 14))
                     .accessibilityLabel(destination == "all" ? "查看全部软件" : "查看全部\(title)工具")
             }.padding(.top, 12).padding(.bottom, 4)
-            AppShelf(model: model, products: products, width: width)
+            AppShelf(model: model, products: products, columns: StoreRow.columns(for: width))
         }
     }
 }
@@ -101,17 +101,16 @@ struct StoreIcon: View {
 struct AppShelf: View {
     @ObservedObject var model: WorkspaceModel
     let products: [Product]
-    let width: CGFloat
+    let columns: Int
     var showInfo = false
     var body: some View {
-        let count = StoreRow.columns(for: width)
         let column = GridItem(.flexible(minimum: 0), spacing: StoreRow.columnGap)
-        LazyVGrid(columns: Array(repeating: column, count: count), alignment: .leading, spacing: 0) {
+        LazyVGrid(columns: Array(repeating: column, count: columns), alignment: .leading, spacing: 0) {
             ForEach(Array(products.enumerated()), id: \.element.key) { index, p in
                 AppEntry(model: model, product: p, showInfo: showInfo)
                     .frame(height: StoreRow.height)
                     .overlay(alignment: .bottom) {
-                        if index + count < products.count {
+                        if index + columns < products.count {
                             Divider().padding(.leading, StoreRow.textInset)
                         }
                     }

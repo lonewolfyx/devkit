@@ -53,7 +53,10 @@ PortKit 通过系统 `lsof` 查看当前账户可见的 TCP 监听和 UDP 本地
 | 版本控制 | Git、Sourcetree、Graphite、Beyond Compare、KDiff3 | Graphite 前往官网，其余通过 Homebrew 安装 |
 | 开发环境 | npm、pnpm、MAMP PRO、OrbStack、MAMP | Homebrew 安装，npm 随 Node.js 提供，MAMP 两个版本共用安装包，分别检测 |
 | 终端与远程连接 | Termius、Warp、Windows App | Homebrew |
-| 人工智能 | Codex、Claude Code、ZCode、Claude、Kiro、AgentBar、CC Switch、Antigravity IDE、Qoder、Qoder CN、TRAE CN、WorkBuddy AI、千问 | Homebrew，AgentBar 仅支持 Apple Silicon |
+| 人工智能（AI 编程助手） | Codex、Claude Code、Claude Desktop | Homebrew |
+| 人工智能（AI 开发环境） | ZCode、Kiro、Antigravity IDE、Qoder、Qoder CN、TRAE CN | Homebrew |
+| 人工智能（AI 对话与办公） | 千问、WorkBuddy AI | Homebrew |
+| 人工智能（AI 辅助工具） | AgentBar、CC Switch | Homebrew，AgentBar 仅支持 Apple Silicon |
 | 图形设计 | Figma、Sketch、ExcalidrawZ | Homebrew |
 | 产品与项目管理 | Axure RP、Xmind | Homebrew |
 | 笔记与知识管理 | Obsidian、Sublime Text、Typora、有道云笔记 | Homebrew |

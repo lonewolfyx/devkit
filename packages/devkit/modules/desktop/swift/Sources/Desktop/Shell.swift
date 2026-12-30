@@ -172,16 +172,19 @@ struct DevKitView: View {
     }
 
     @ViewBuilder func library(available: CGFloat) -> some View {
-        if model.section == "all" && !model.isSearching {
+        let columns = StoreRow.columns(for: available)
+        if let sections = model.librarySections {
+            let sectionColumns = model.section == "人工智能" ? min(4, columns) : columns
             LazyVStack(alignment: .leading, spacing: 20) {
-                ForEach(model.categories) { category in
+                ForEach(sections) { category in
                     VStack(alignment: .leading, spacing: 4) {
                         HStack(alignment: .firstTextBaseline, spacing: 8) {
                             Text(category.name).font(.system(size: 18, weight: .semibold))
                                 .accessibilityAddTraits(.isHeader)
                             Text("\(category.products.count) 款").font(.callout).foregroundStyle(.secondary)
                         }
-                        AppShelf(model: model, products: category.products, width: available, showInfo: true)
+                        AppShelf(
+                            model: model, products: category.products, columns: sectionColumns, showInfo: true)
                     }
                 }
             }
@@ -194,7 +197,7 @@ struct DevKitView: View {
                 Button("浏览全部软件") { model.jump("all") }
             }
         } else {
-            AppShelf(model: model, products: model.visibleProducts, width: available, showInfo: true)
+            AppShelf(model: model, products: model.visibleProducts, columns: columns, showInfo: true)
         }
     }
 }

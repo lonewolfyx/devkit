@@ -97,6 +97,16 @@ func TestCatalogInstallers(t *testing.T) {
 	}
 }
 
+func TestClaudeDesktop(t *testing.T) {
+	p, err := product("claude-desktop")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p.Name != "Claude Desktop" || !slices.Contains(p.AppNames, "Claude.app") {
+		t.Fatalf("unexpected Claude Desktop name or application paths: %q, %v", p.Name, p.AppNames)
+	}
+}
+
 func TestCatalogIcons(t *testing.T) {
 	for _, p := range catalog {
 		// These marks are rendered directly by Artwork.swift.

@@ -51,7 +51,9 @@ PortKit 通过系统 `lsof` 查看当前账户可见的 TCP 监听和 UDP 本地
 | 接口调试 | Postman、Apifox | Homebrew |
 | 浏览器与网络调试 | Google Chrome、Proxyman | Homebrew |
 | 版本控制 | Git、Sourcetree、Graphite、Beyond Compare、KDiff3 | Graphite 前往官网，其余通过 Homebrew 安装 |
-| 开发环境 | npm、pnpm、MAMP PRO、OrbStack、MAMP | Homebrew 安装，npm 随 Node.js 提供，MAMP 两个版本共用安装包，分别检测 |
+| 开发环境（前端） | npm、pnpm | Homebrew 安装，npm 随 Node.js 提供 |
+| 开发环境（后端） | MAMP、MAMP PRO | Homebrew 安装，两个版本共用安装包，分别检测 |
+| 开发环境（运维） | OrbStack | Homebrew 安装 |
 | 终端与远程连接 | Termius、Warp、Windows App | Homebrew |
 | 人工智能（AI 编程助手） | Codex、Claude Code、Claude Desktop | Homebrew |
 | 人工智能（AI 配套服务） | ZCode、Kiro、Antigravity IDE、Qoder、Qoder CN、TRAE CN、千问、WorkBuddy AI | Homebrew |

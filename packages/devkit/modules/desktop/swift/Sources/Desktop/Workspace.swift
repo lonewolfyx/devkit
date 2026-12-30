@@ -94,8 +94,10 @@ struct ProductCategory: Identifiable {
 
     private static let aiSections: [(name: String, keys: [String])] = [
         ("AI 编程助手", ["codex", "claude", "claude-desktop"]),
-        ("AI 开发环境", ["zcode", "kiro", "antigravity-ide", "qoder", "qoder-cn", "trae-cn"]),
-        ("AI 对话与办公", ["qianwen", "workbuddy-ai"]),
+        ("AI 配套服务", [
+            "zcode", "kiro", "antigravity-ide", "qoder", "qoder-cn", "trae-cn",
+            "qianwen", "workbuddy-ai",
+        ]),
         ("AI 辅助工具", ["agentbar", "cc-switch"]),
     ]
 

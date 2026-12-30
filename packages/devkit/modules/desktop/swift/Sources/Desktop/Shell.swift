@@ -115,7 +115,7 @@ struct DevKitView: View {
         let available = max(0, width - inset * 2)
         VStack(spacing: 0) {
             HStack(spacing: 10) {
-                if model.section == "all" && !model.isSearching {
+                if (model.section == "all" || model.section == "JetBrains") && !model.isSearching {
                     ToolbarControl(icon: "chevron.left", hint: "返回探索") { model.jump("explore") }
                 }
                 VStack(alignment: .leading, spacing: 0) {
@@ -172,7 +172,20 @@ struct DevKitView: View {
     }
 
     @ViewBuilder func library(available: CGFloat) -> some View {
-        if model.visibleProducts.isEmpty {
+        if model.section == "all" && !model.isSearching {
+            LazyVStack(alignment: .leading, spacing: 20) {
+                ForEach(model.categories) { category in
+                    VStack(alignment: .leading, spacing: 4) {
+                        HStack(alignment: .firstTextBaseline, spacing: 8) {
+                            Text(category.name).font(.system(size: 18, weight: .semibold))
+                                .accessibilityAddTraits(.isHeader)
+                            Text("\(category.products.count) 款").font(.callout).foregroundStyle(.secondary)
+                        }
+                        AppShelf(model: model, products: category.products, width: available, showInfo: true)
+                    }
+                }
+            }
+        } else if model.visibleProducts.isEmpty {
             EmptyContent(
                 icon: model.isSearching ? "magnifyingglass" : "square.stack.3d.up",
                 title: model.isSearching ? "没有找到相关软件" : "尚未检测到已安装的软件",
@@ -212,15 +225,11 @@ struct NavigationPane: View {
         ("explore", "探索", "safari"), ("installed", "已安装", "checkmark.square"),
         ("downloads", "下载管理", "arrow.down.circle"),
     ]
-    let categories = [
-        ("JetBrains", "chevron.left.forwardslash.chevron.right"), ("前端工具", "globe"), ("小程序", "link"),
-        ("图形设计", "paintbrush"), ("Git 工具", "point.3.connected.trianglepath.dotted"), ("数据库", "cylinder"),
-        ("AI 编程", "sparkles"),
-    ]
-
     var body: some View {
         GeometryReader { geo in
-            let rowHeight = max(30, min(36, floor((geo.size.height - 202) / 10)))
+            let rows = CGFloat(top.count + model.categories.count)
+            let available = geo.size.height - model.titleBar.height - 145
+            let rowHeight = max(26, min(36, floor(available / rows)))
             VStack(spacing: 0) {
                 DragArea().frame(height: model.titleBar.height)
                 HStack(spacing: 7) {
@@ -275,16 +284,20 @@ struct NavigationPane: View {
                 Text("分类").font(.system(size: 12, weight: .semibold)).foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, alignment: .leading).padding(.leading, 8)
                     .padding(.top, geo.size.height < 675 ? 14 : 22).padding(.bottom, 5)
-                ForEach(categories, id: \.0) { name, symbol in
-                    SidebarItem(
-                        name: name, symbol: symbol, selected: model.section == name && !model.isSearching,
-                        height: rowHeight, count: 0
-                    ) {
-                        focused = false
-                        model.jump(name)
+                ScrollView {
+                    VStack(spacing: 0) {
+                        ForEach(model.categories) { category in
+                            SidebarItem(
+                                name: category.name, symbol: category.symbol,
+                                selected: model.section == category.name && !model.isSearching,
+                                height: rowHeight, count: category.products.count
+                            ) {
+                                focused = false
+                                model.jump(category.name)
+                            }
+                        }
                     }
-                }
-                Spacer(minLength: 10)
+                }.padding(.bottom, 10)
                 HStack(spacing: 7) {
                     Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 32, height: 32)
                     Text("DevKit").font(.system(size: 14, weight: .medium))
@@ -317,9 +330,12 @@ struct SidebarItem: View {
             HStack(spacing: 7) {
                 Image(systemName: symbol).font(.system(size: 16))
                     .frame(width: 18).foregroundColor(.blue)
-                Text(name).font(.system(size: 14))
-                Spacer()
-                if count > 0 { Text("\(count)").font(.caption).foregroundColor(.secondary) }
+                Text(name).font(.system(size: 14)).lineLimit(1).minimumScaleFactor(0.88)
+                Spacer(minLength: 0)
+                if count > 0 {
+                    Text("\(count)").font(.caption.monospacedDigit()).foregroundColor(.secondary)
+                        .fixedSize()
+                }
             }
             .padding(.horizontal, 7)
             .frame(maxWidth: .infinity, minHeight: height)

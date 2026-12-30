@@ -76,9 +76,17 @@ struct AppNotice: Identifiable {
     let message: String
 }
 
+struct ProductCategory: Identifiable {
+    let name: String
+    let symbol: String
+    var products: [Product]
+    var id: String { name }
+}
+
 @MainActor final class WorkspaceModel: ObservableObject {
     let backend: any Backend
     let products: [Product]
+    let categories: [ProductCategory]
     @Published var section = "explore"
     @Published var search = ""
     @Published var sidebar = true
@@ -97,6 +105,15 @@ struct AppNotice: Identifiable {
     init(backend: any Backend) {
         self.backend = backend
         products = backend.catalog()
+        var groups = [ProductCategory]()
+        for p in products {
+            if let index = groups.firstIndex(where: { $0.name == p.group }) {
+                groups[index].products.append(p)
+            } else {
+                groups.append(ProductCategory(name: p.group, symbol: p.groupSymbol, products: [p]))
+            }
+        }
+        categories = groups
         jobs = backend.jobs()
     }
 
@@ -107,6 +124,7 @@ struct AppNotice: Identifiable {
         case "installed": return "已安装"
         case "downloads": return "下载管理"
         case "all": return "全部软件"
+        case "JetBrains": return "JetBrains 系列"
         default: return section
         }
     }
@@ -115,17 +133,30 @@ struct AppNotice: Identifiable {
     var visibleProducts: [Product] {
         let text = search.trimmingCharacters(in: .whitespacesAndNewlines)
         if isSearching {
+            if let category = categories.first(where: { $0.name == text }) { return category.products }
             return products.filter { p in
                 [p.name, p.group, p.vendor, p.subtitle, p.key, p.command, p.brewPackage, p.summary]
                     .contains { $0.localizedCaseInsensitiveContains(text) }
             }
         }
-        if section == "installed" { return products.filter { installed[$0.key] != nil } }
-        if section == "all" || section == "explore" { return products }
-        return products.filter { $0.group == section }
+        return products(in: section)
     }
+
+    func products(in section: String) -> [Product] {
+        switch section {
+        case "installed": return products.filter { installed[$0.key] != nil }
+        case "all", "explore": return products
+        case "JetBrains": return products.filter(\.isJet)
+        default: return categories.first { $0.name == section }?.products ?? []
+        }
+    }
+
     var arch: String { environment?.arch == "amd64" ? "Intel" : "Apple Silicon" }
-    var canInstall: Bool { !(environment?.brew.isEmpty ?? true) }
+    var hasHomebrew: Bool { !(environment?.brew.isEmpty ?? true) }
+    func canInstall(_ p: Product) -> Bool {
+        p.isJet || (hasHomebrew && !p.brewPackage.isEmpty && !p.requiresAdmin)
+    }
+
     func product(_ key: String) -> Product? { products.first { $0.key == key } }
     func job(_ key: String) -> Job? { jobs.first { $0.key == key } }
     func jump(_ destination: String) {
@@ -194,7 +225,8 @@ struct AppNotice: Identifiable {
         {
             return "查看"
         }
-        return p.isJet ? "下载" : "安装"
+        if p.isJet { return "下载" }
+        return canInstall(p) ? "安装" : "获取"
     }
 
     func primary(_ p: Product) {

@@ -101,8 +101,10 @@ func (s *Service) Start(key string) error {
 	if err != nil {
 		return err
 	}
-	if p.JetCode == "" && brewPath() == "" {
-		return errors.New("未找到 Homebrew，可通过软件详情中的官网安装")
+	if p.JetCode == "" {
+		if err := checkBrewInstall(p, brewPath()); err != nil {
+			return err
+		}
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -226,9 +228,22 @@ func brewArgs(p desktop.Product) []string {
 	return append(args, p.BrewPackage)
 }
 
+// A .pkg cask needs a password prompt, which a background job cannot provide.
+func checkBrewInstall(p desktop.Product, cmdPath string) error {
+	switch {
+	case p.BrewPackage == "":
+		return errors.New("请通过软件详情中的官网获取此应用")
+	case p.RequiresAdmin:
+		return errors.New("此安装包需要管理员授权，请在终端或通过官网安装")
+	case cmdPath == "":
+		return errors.New("未找到 Homebrew，可通过软件详情中的官网安装")
+	}
+	return nil
+}
+
 func install(ctx context.Context, cmdPath string, p desktop.Product, report reporter) error {
-	if p.BrewPackage == "" || cmdPath == "" {
-		return errors.New("找不到 Homebrew 或对应软件包")
+	if err := checkBrewInstall(p, cmdPath); err != nil {
+		return err
 	}
 	report("installing", "Homebrew 正在安装 "+p.Name, 0, 0)
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Minute)

@@ -11,7 +11,12 @@ struct ProductPanel: View {
     @State private var copied = false
     var installation: Installation? { model.installed[product.key] }
     var task: Job? { model.job(product.key) }
-    var canDownload: Bool { product.isJet || installation == nil }
+    var showBrew: Bool { model.hasHomebrew && !product.brewPackage.isEmpty }
+    var needsManualInstall: Bool { installation == nil && !model.canInstall(product) }
+    var installMethod: String {
+        if !showBrew { return "前往官网安装" }
+        return product.requiresAdmin ? "终端或官网安装" : "Homebrew"
+    }
     var actionLabel: String { product.isJet ? "下载安装包" : "安装" }
 
     var body: some View {
@@ -20,10 +25,7 @@ struct ProductPanel: View {
                 ProductIcon(key: product.key, size: 54)
                 VStack(alignment: .leading, spacing: 4) {
                     Text(product.name).font(.system(size: 21, weight: .semibold))
-                    Text(
-                        product.vendor + "  ·  "
-                            + (product.vendor == product.group ? product.subtitle : product.group)
-                    ).foregroundStyle(.secondary)
+                    Text(product.vendor + "  ·  " + product.group).foregroundStyle(.secondary)
                 }
                 Spacer()
                 Button {
@@ -69,7 +71,7 @@ struct ProductPanel: View {
                         value: ((model.environment?.downloads ?? "") as NSString).abbreviatingWithTildeInPath)
                 } else if installation == nil {
                     Divider()
-                    LabeledContent("安装方式", value: model.canInstall ? "Homebrew" : "前往官网安装")
+                    LabeledContent("安装方式", value: installMethod)
                 } else if product.isCommand {
                     Divider()
                     LabeledContent("命令") {
@@ -87,10 +89,14 @@ struct ProductPanel: View {
                 Text("下载后自动进行 SHA-256 校验。打开磁盘映像，再将应用拖入“应用程序”即可安装。")
                     .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             } else if installation == nil {
-                if model.canInstall {
+                if showBrew {
+                    if product.requiresAdmin {
+                        Text("安装需要管理员授权。请复制下方命令到终端执行，或从官网获取安装包。")
+                            .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    }
                     HStack {
-                        Text(product.brewCommand).font(.system(.body, design: .monospaced)).textSelection(
-                            .enabled)
+                        Text(product.brewCommand).font(.system(.body, design: .monospaced))
+                            .textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
                         Spacer()
                         Button {
                             copyToClipboard(product.brewCommand)
@@ -99,7 +105,7 @@ struct ProductPanel: View {
                             Image(systemName: copied ? "checkmark" : "doc.on.doc")
                         }.buttonStyle(.plain).help("复制安装命令")
                     }
-                } else {
+                } else if !product.brewPackage.isEmpty {
                     Text("未检测到 Homebrew，请通过官网下载安装。").foregroundStyle(.secondary)
                 }
             } else if checking {
@@ -113,7 +119,7 @@ struct ProductPanel: View {
                     horizontal: false, vertical: true)
             }
             HStack(spacing: 10) {
-                if let url = URL(string: product.website) {
+                if !needsManualInstall, let url = URL(string: product.website) {
                     Link(destination: url) { Label("官网", systemImage: "arrow.up.right.square") }
                 }
                 Spacer()
@@ -128,7 +134,12 @@ struct ProductPanel: View {
                             Button("打开") { model.primary(product) }.buttonStyle(.borderedProminent)
                         }
                     }
-                    if canDownload && (product.isJet || model.canInstall) {
+                    if needsManualInstall {
+                        if let url = URL(string: product.website) {
+                            Link(destination: url) { Label("前往官网", systemImage: "arrow.up.right.square") }
+                                .buttonStyle(.bordered).foregroundColor(.accentColor)
+                        }
+                    } else if product.isJet || installation == nil {
                         if let j = task, j.state == "success", !j.file.isEmpty,
                             FileManager.default.fileExists(atPath: j.file)
                         {
@@ -197,7 +208,7 @@ struct SettingsPanel: View {
                 }
                 Divider()
                 LabeledContent("Homebrew") {
-                    if model.canInstall {
+                    if model.hasHomebrew {
                         Text(model.environment?.brew ?? "").textSelection(.enabled)
                     } else if let url = URL(string: "https://brew.sh/zh-cn/") {
                         Link("查看安装方式", destination: url)

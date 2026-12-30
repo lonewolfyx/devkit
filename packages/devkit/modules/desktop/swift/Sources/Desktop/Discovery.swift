@@ -22,8 +22,9 @@ struct Discovery: View {
         let featureWidth = max(0, width - gaps) / CGFloat(storyCount)
         let featureHeight = featureWidth / 1.86
         let columns = StoreRow.columns(for: width)
-        let featured = essentials.prefix(3 * columns)
-        VStack(alignment: .leading, spacing: height < 700 ? 20 : 28) {
+        let featured = essentials.prefix(3 * columns).compactMap(model.product)
+        let spacing: CGFloat = height < 700 ? 20 : 28
+        VStack(alignment: .leading, spacing: spacing) {
             HStack(spacing: StoreRow.columnGap) {
                 ForEach(stories.prefix(storyCount), id: \.0) { key, caption in
                     Feature(key: key, caption: caption, width: featureWidth, height: featureHeight) {
@@ -36,19 +37,39 @@ struct Discovery: View {
                     }
                 }
             }
-            section("开发必备", products: featured.compactMap(model.product), destination: "all")
-            section("人工智能", products: Array(aiProducts.prefix(columns)), destination: "人工智能")
+            section("开发必备", products: featured, width: width, destination: "all")
+            section("人工智能", products: Array(aiProducts.prefix(columns)), width: width)
+            categoryShelves(excluding: Set(featured.map(\.key)), spacing: spacing)
         }
     }
 
-    func section(_ title: String, products: [Product], destination: String) -> some View {
+    private func categoryShelves(excluding featured: Set<String>, spacing: CGFloat) -> some View {
+        let names = ["终端与远程连接"] + WorkspaceModel.collections.map(\.name)
+        let split = StoreRow.columns(for: width) >= 4
+        let shelfWidth = split ? (width - StoreRow.columnGap) / 2 : width
+        let columns = StoreRow.columns(for: shelfWidth)
+        let column = GridItem(.fixed(shelfWidth), spacing: StoreRow.columnGap)
+        return LazyVGrid(columns: Array(repeating: column, count: split ? 2 : 1), spacing: spacing) {
+            ForEach(names, id: \.self) { name in
+                let preview = model.previewProducts(in: name, excluding: featured, limit: columns)
+                if !preview.isEmpty {
+                    section(name, products: preview, width: shelfWidth)
+                }
+            }
+        }
+    }
+
+    private func section(
+        _ title: String, products: [Product], width: CGFloat, destination: String? = nil
+    ) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             Divider()
             HStack(alignment: .firstTextBaseline) {
                 Text(title).font(.system(size: 18, weight: .semibold)).accessibilityAddTraits(.isHeader)
                 Spacer()
-                Button("查看全部") { model.jump(destination) }.buttonStyle(.plain)
+                Button("查看全部") { model.jump(destination ?? title) }.buttonStyle(.plain)
                     .foregroundColor(.blue).font(.system(size: 14))
+                    .accessibilityLabel(destination == "all" ? "查看全部软件" : "查看全部\(title)工具")
             }.padding(.top, 12).padding(.bottom, 4)
             AppShelf(model: model, products: products, width: width)
         }

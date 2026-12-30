@@ -71,6 +71,24 @@ type mockTransport func(req *http.Request) (*http.Response, error)
 
 func (m mockTransport) RoundTrip(req *http.Request) (*http.Response, error) { return m(req) }
 
+func TestJetBrainsMacDownloads(t *testing.T) {
+	const releases = `{"DM":[{"downloads":{
+		"mac":{"link":"https://download.jetbrains.com/intel.dmg","size":1,"checksumLink":"https://download.jetbrains.com/intel.dmg.sha256"},
+		"macARM64":{"link":"https://download.jetbrains.com/arm.dmg","size":2,"checksumLink":"https://download.jetbrains.com/arm.dmg.sha256"}
+	}}]}`
+	transport := downloadsClient.Transport
+	defer func() { downloadsClient.Transport = transport }()
+	downloadsClient.Transport = mockTransport(func(req *http.Request) (*http.Response, error) {
+		return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(releases))}, nil
+	})
+	for arch, file := range map[string]string{"amd64": "intel.dmg", "arm64": "arm.dmg"} {
+		a, err := latest(t.Context(), "DM", arch)
+		if err != nil || a.Link != "https://download.jetbrains.com/"+file {
+			t.Errorf("dotMemory on %s: got %q, %v, want %s", arch, a.Link, err, file)
+		}
+	}
+}
+
 func TestTasks(t *testing.T) {
 	ready := make(chan struct{})
 	const data = "installer bytes"

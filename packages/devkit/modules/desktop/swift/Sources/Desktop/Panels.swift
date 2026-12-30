@@ -17,7 +17,7 @@ struct ProductPanel: View {
         if !showBrew { return "前往官网安装" }
         return product.requiresAdmin ? "终端或官网安装" : "Homebrew"
     }
-    var actionLabel: String { product.isJet ? "下载安装包" : "安装" }
+    var actionLabel: String { product.hasJetBrainsDMG ? "下载安装包" : "安装" }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
@@ -38,18 +38,20 @@ struct ProductPanel: View {
             Text(product.summary).font(.system(size: 14)).lineSpacing(3).fixedSize(
                 horizontal: false, vertical: true)
             VStack(alignment: .leading, spacing: 12) {
-                LabeledContent("状态") {
-                    if let installation {
-                        Label(
-                            installation.version.isEmpty ? "已安装" : "已安装  \(installation.version)",
-                            systemImage: "checkmark.circle.fill"
-                        ).foregroundColor(.green)
-                    } else {
-                        Text("未安装")
+                if product.canDetectInstallation {
+                    LabeledContent("状态") {
+                        if let installation {
+                            Label(
+                                installation.version.isEmpty ? "已安装" : "已安装  \(installation.version)",
+                                systemImage: "checkmark.circle.fill"
+                            ).foregroundColor(.green)
+                        } else {
+                            Text("未安装")
+                        }
                     }
+                    Divider()
+                    LabeledContent("平台", value: "macOS · " + model.arch)
                 }
-                Divider()
-                LabeledContent("平台", value: "macOS · " + model.arch)
                 if let item = installation {
                     Divider()
                     LabeledContent("位置") {
@@ -62,7 +64,9 @@ struct ProductPanel: View {
                         }.buttonStyle(.plain).help(item.path)
                     }
                 }
-                if product.isJet {
+                if !product.canDetectInstallation {
+                    LabeledContent("获取方式", value: "前往官网查看使用说明")
+                } else if product.hasJetBrainsDMG {
                     Divider()
                     LabeledContent("下载源", value: "JetBrains 官方稳定版 · DMG")
                     Divider()
@@ -85,7 +89,7 @@ struct ProductPanel: View {
                     }
                 }
             }.padding(15).background(Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 12))
-            if product.isJet {
+            if product.hasJetBrainsDMG {
                 Text("下载后自动进行 SHA-256 校验。打开磁盘映像，再将应用拖入“应用程序”即可安装。")
                     .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             } else if installation == nil {
@@ -139,7 +143,7 @@ struct ProductPanel: View {
                             Link(destination: url) { Label("前往官网", systemImage: "arrow.up.right.square") }
                                 .buttonStyle(.bordered).foregroundColor(.accentColor)
                         }
-                    } else if product.isJet || installation == nil {
+                    } else if product.hasJetBrainsDMG || installation == nil {
                         if let j = task, j.state == "success", !j.file.isEmpty,
                             FileManager.default.fileExists(atPath: j.file)
                         {
@@ -153,13 +157,13 @@ struct ProductPanel: View {
         }
         .padding(26).frame(width: 493)
         .task { if product.isCommand && installation != nil { await verify() } }
-        .alert(product.isJet ? "下载 \(product.name)？" : "安装 \(product.name)？", isPresented: $confirm) {
+        .alert(product.hasJetBrainsDMG ? "下载 \(product.name)？" : "安装 \(product.name)？", isPresented: $confirm) {
             Button("取消", role: .cancel) {}
             Button(actionLabel) {
                 do { try model.start(product) } catch { problem = error.devkitMessage }
             }
         } message: {
-            if product.isJet {
+            if product.hasJetBrainsDMG {
                 Text("将下载适用于 \(model.arch) 的最新稳定版。安装包可能超过 1 GB，现有应用不会被替换。")
             } else {
                 Text("DevKit 将在本机执行下列命令，由 Homebrew 下载并安装软件及必要依赖。\n\n\(product.brewCommand)")

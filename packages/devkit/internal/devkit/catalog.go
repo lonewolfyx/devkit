@@ -13,7 +13,7 @@ func group(name, symbol string, products []desktop.Product) []desktop.Product {
 	for i := range products {
 		p := &products[i]
 		p.Group, p.GroupSymbol = name, symbol
-		if p.Command == "" {
+		if len(p.BundleIDs) > 0 {
 			p.Cask = p.BrewPackage != ""
 			if len(p.AppNames) == 0 {
 				p.AppNames = []string{p.Name + ".app"}
@@ -23,12 +23,19 @@ func group(name, symbol string, products []desktop.Product) []desktop.Product {
 	return products
 }
 
-func jet(key, name, caption, summary, code, bundle, page string) desktop.Product {
+func jetWebsite(key, name, caption, summary, page string) desktop.Product {
 	return desktop.Product{
 		Key: key, Name: name, Subtitle: caption, Summary: summary,
-		Vendor: "JetBrains", Website: "https://www.jetbrains.com/" + page + "/download/#section=mac",
-		BundleIDs: []string{"com.jetbrains." + bundle}, JetCode: code,
+		Vendor: "JetBrains", Website: "https://www.jetbrains.com/" + page + "/download/",
 	}
+}
+
+func jet(key, name, caption, summary, code, bundle, page string) desktop.Product {
+	p := jetWebsite(key, name, caption, summary, page)
+	p.Website += "#section=mac"
+	p.BundleIDs = []string{"com.jetbrains." + bundle}
+	p.JetCode = code
+	return p
 }
 
 func arm64Cask(name string) string {
@@ -40,13 +47,21 @@ func arm64Cask(name string) string {
 
 var catalog = slices.Concat(
 	group("开发", "hammer", []desktop.Product{
-		jet("webstorm", "WebStorm", "前端开发", "编写、重构和调试 JavaScript 与 TypeScript 项目，支持主流前端框架。", "WS", "WebStorm", "webstorm"),
-		jet("idea", "IntelliJ IDEA", "Java 开发", "开发 Java 和 Kotlin 应用，管理构建、测试与调试流程。", "IIU", "intellij", "idea"),
-		jet("pycharm", "PyCharm", "Python 开发", "管理 Python 解释器和虚拟环境，编写、运行与调试 Python 程序。", "PCP", "pycharm", "pycharm"),
-		jet("phpstorm", "PhpStorm", "PHP 开发", "面向 PHP 和 Web 项目的集成开发环境，支持代码导航、重构与测试。", "PS", "PhpStorm", "phpstorm"),
-		jet("rustrover", "RustRover", "Rust 开发", "使用 Cargo 构建、分析、测试和调试 Rust 项目。", "RR", "rustrover", "rust"),
+		jet("clion", "CLion", "C / C++ 开发", "使用 CMake 构建 C 和 C++ 项目，分析代码、调试程序和运行测试。", "CL", "CLion", "clion"),
+		jet("datagrip", "DataGrip", "数据库开发", "连接多种数据库，编写 SQL，查看表结构与查询结果。", "DG", "datagrip", "datagrip"),
+		jetWebsite("dotcover", "dotCover", ".NET 测试覆盖率", "分析 .NET 单元测试的代码覆盖率。在 macOS 上可直接在 Rider 中使用，也可从官网获取命令行工具。", "dotcover"),
+		jet("dotmemory", "dotMemory", ".NET 内存分析", "比较 .NET 应用的内存快照，查看对象引用并定位内存泄漏。", "DM", "dotmemory", "dotmemory"),
+		jet("dottrace", "dotTrace", ".NET 性能分析", "分析 .NET 应用的函数调用、耗时和线程活动，定位性能瓶颈。", "DP", "dottrace", "profiler"),
 		jet("goland", "GoLand", "Go 开发", "编写和调试 Go 程序，管理 Go 模块，运行单元测试与性能分析。", "GO", "goland", "go"),
+		jet("idea", "IntelliJ IDEA", "Java 开发", "开发 Java 和 Kotlin 应用，管理构建、测试与调试流程。", "IIU", "intellij", "idea"),
+		jet("phpstorm", "PhpStorm", "PHP 开发", "面向 PHP 和 Web 项目的集成开发环境，支持代码导航、重构与测试。", "PS", "PhpStorm", "phpstorm"),
+		jet("pycharm", "PyCharm", "Python 开发", "管理 Python 解释器和虚拟环境，编写、运行与调试 Python 程序。", "PCP", "pycharm", "pycharm"),
+		jetWebsite("resharper", "ReSharper", ".NET 代码分析", "为 .NET 项目提供代码检查、快速修复和重构功能。在 macOS 上可通过 VS Code 扩展使用。", "resharper"),
+		jetWebsite("resharper-cpp", "ReSharper C++", "C++ 代码分析", "为 Windows 上的 Visual Studio 提供 C++ 代码检查、导航和重构功能。", "resharper-cpp"),
 		jet("rider", "Rider", ".NET 开发", "使用 C# 和 .NET 开发跨平台应用，调试 Unity 游戏与后端服务。", "RD", "rider", "rider"),
+		jet("rubymine", "RubyMine", "Ruby 开发", "开发和调试 Ruby 与 Rails 应用，管理依赖并运行测试。", "RM", "rubymine", "ruby"),
+		jet("rustrover", "RustRover", "Rust 开发", "使用 Cargo 构建、分析、测试和调试 Rust 项目。", "RR", "rustrover", "rust"),
+		jet("webstorm", "WebStorm", "前端开发", "编写、重构和调试 JavaScript 与 TypeScript 项目，支持主流前端框架。", "WS", "WebStorm", "webstorm"),
 		{
 			Key: "vscode", Name: "Visual Studio Code", Subtitle: "代码编辑器",
 			Summary: "微软的 VS Code 编辑器支持多种编程语言，可通过扩展配置调试器、格式化工具和语言服务。",
@@ -70,7 +85,6 @@ var catalog = slices.Concat(
 		},
 	}),
 	group("数据库管理", "cylinder", []desktop.Product{
-		jet("datagrip", "DataGrip", "数据库开发", "连接多种数据库，编写 SQL，查看表结构与查询结果。", "DG", "datagrip", "datagrip"),
 		{
 			Key: "navicat", Name: "Navicat Premium", Subtitle: "数据库管理",
 			Summary: "连接多种数据库，设计表结构，编写 SQL，进行数据迁移与同步。",

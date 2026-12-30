@@ -159,7 +159,7 @@ struct AppEntry: View {
             Button("显示详情") { model.panel = .product(product) }
             Button("前往官网") { if let url = URL(string: product.website) { NSWorkspace.shared.open(url) } }
             if let item = model.installed[product.key] { Button("在访达中显示") { model.reveal(item.path) } }
-            if product.isJet { Button("下载最新安装包…") { model.panel = .product(product) } }
+            if product.hasJetBrainsDMG { Button("下载最新安装包…") { model.panel = .product(product) } }
         }
     }
 }

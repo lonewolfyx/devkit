@@ -12,4 +12,4 @@ Extract and re-render JUST the right Figma feature story artwork from the screen
 
 ## 图标来源
 
-PortKit 的[矢量图标](../packages/portkit/resources/icon.svg)与应用使用的 PNG 图标共用 24 × 24 坐标网格。PNG 由 `scripts/draw-portkit-icon.swift` 生成。DevKit 应用图标由 `scripts/draw-icon.swift` 生成，产品识别图标来自本机对应应用的资源或 `Artwork.swift` 中绘制的标识。项目没有打包第三方软件的安装文件。
+PortKit 的[矢量图标](../packages/portkit/resources/icon.svg)与应用使用的 PNG 图标共用 24 × 24 坐标网格。PNG 由 `scripts/draw-portkit-icon.swift` 生成。DevKit 应用图标由 `scripts/draw-icon.swift` 生成。CLion、dotCover、dotMemory、dotTrace、ReSharper、ReSharper C++ 和 RubyMine 的图标来自 [JetBrains 官方品牌资源](https://www.jetbrains.com/company/brand/)。其余产品图标来自本机对应应用的资源或 `Artwork.swift` 中绘制的标识。项目没有打包第三方软件的安装文件。

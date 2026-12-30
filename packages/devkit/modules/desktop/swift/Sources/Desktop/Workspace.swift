@@ -25,7 +25,8 @@ import SwiftUI
 extension Product: Identifiable {
     public var id: String { key }
     var isCommand: Bool { !command.isEmpty }
-    var isJet: Bool { !jetCode.isEmpty }
+    var canDetectInstallation: Bool { isCommand || !bundleIDs.isEmpty }
+    var hasJetBrainsDMG: Bool { !jetCode.isEmpty }
     var brewCommand: String { "brew install \(cask ? "--cask " : "")\(brewPackage)" }
 }
 
@@ -157,7 +158,7 @@ struct ProductCategory: Identifiable {
         switch section {
         case "installed": return products.filter { installed[$0.key] != nil }
         case "all", "explore": return products
-        case "JetBrains": return products.filter(\.isJet)
+        case "JetBrains": return products.filter { $0.vendor == section }
         default:
             let groups = Self.collections.first { $0.name == section }?.groups ?? [section]
             return groups.flatMap { name in categories.first { $0.name == name }?.products ?? [] }
@@ -182,7 +183,7 @@ struct ProductCategory: Identifiable {
     var arch: String { environment?.arch == "amd64" ? "Intel" : "Apple Silicon" }
     var hasHomebrew: Bool { !(environment?.brew.isEmpty ?? true) }
     func canInstall(_ p: Product) -> Bool {
-        p.isJet || (hasHomebrew && !p.brewPackage.isEmpty && !p.requiresAdmin)
+        p.hasJetBrainsDMG || (hasHomebrew && !p.brewPackage.isEmpty && !p.requiresAdmin)
     }
 
     func product(_ key: String) -> Product? { products.first { $0.key == key } }
@@ -233,7 +234,7 @@ struct ProductCategory: Identifiable {
                     let prev = installed[product.key]
                     current[product.key] = Installation(
                         path: bin, version: prev?.path == bin ? prev?.version ?? "" : "")
-                } else if !product.isCommand {
+                } else if !product.bundleIDs.isEmpty {
                     current[product.key] = Installation.locate(product)
                 }
             }
@@ -253,7 +254,7 @@ struct ProductCategory: Identifiable {
         {
             return "查看"
         }
-        if p.isJet { return "下载" }
+        if p.hasJetBrainsDMG { return "下载" }
         return canInstall(p) ? "安装" : "获取"
     }
 

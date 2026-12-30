@@ -14,9 +14,9 @@ import (
 func TestCatalog(t *testing.T) {
 	// Keys are persisted in tasks.json, and first appearance determines sidebar order.
 	want := []struct{ name, keys string }{
-		{"开发", "webstorm idea pycharm phpstorm rustrover goland rider vscode"},
+		{"开发", "clion datagrip dotcover dotmemory dottrace goland idea phpstorm pycharm resharper resharper-cpp rider rubymine rustrover webstorm vscode"},
 		{"小程序(傻逼)", "wechat hbuilderx"},
-		{"数据库管理", "datagrip navicat"},
+		{"数据库管理", "navicat"},
 		{"接口调试", "postman apifox"},
 		{"浏览器与网络调试", "chrome proxyman"},
 		{"版本控制", "git sourcetree graphite"},
@@ -29,8 +29,8 @@ func TestCatalog(t *testing.T) {
 		{"网络代理", "clash-verge"},
 	}
 	products := (&Service{}).Catalog()
-	if len(products) != 40 {
-		t.Fatalf("got %d products, want 40", len(products))
+	if len(products) != 47 {
+		t.Fatalf("got %d products, want 47", len(products))
 	}
 	seen := map[string]bool{}
 	i := 0
@@ -50,7 +50,11 @@ func TestCatalog(t *testing.T) {
 			if err != nil || u.Scheme != "https" || u.Hostname() == "" {
 				t.Errorf("%s: expected HTTPS website, got %s", key, p.Website)
 			}
-			if (p.Command == "") != (len(p.BundleIDs) > 0) || (p.Command == "") != (len(p.AppNames) > 0) {
+			if slices.Contains([]string{"dotcover", "resharper", "resharper-cpp"}, key) {
+				if p.Command != "" || len(p.BundleIDs) != 0 || len(p.AppNames) != 0 {
+					t.Errorf("%s: website link must not be detected as a local installation", key)
+				}
+			} else if (p.Command == "") != (len(p.BundleIDs) > 0) || (p.Command == "") != (len(p.AppNames) > 0) {
 				t.Errorf("%s must have either a command or application names and bundle IDs", key)
 			}
 		}
@@ -59,12 +63,17 @@ func TestCatalog(t *testing.T) {
 
 func TestCatalogInstallers(t *testing.T) {
 	jetCodes := map[string]string{
-		"webstorm": "WS", "idea": "IIU", "pycharm": "PCP", "phpstorm": "PS",
-		"rustrover": "RR", "datagrip": "DG", "goland": "GO", "rider": "RD",
+		"clion": "CL", "datagrip": "DG", "dotcover": "", "dotmemory": "DM", "dottrace": "DP",
+		"goland": "GO", "idea": "IIU", "phpstorm": "PS", "pycharm": "PCP", "resharper": "",
+		"resharper-cpp": "", "rider": "RD", "rubymine": "RM", "rustrover": "RR", "webstorm": "WS",
 	}
 	for _, p := range catalog {
+		code, jet := jetCodes[p.Key]
+		if (p.Vendor == "JetBrains") != jet || (jet && p.Group != "开发") {
+			t.Errorf("%s: unexpected vendor or group: %s/%s", p.Key, p.Vendor, p.Group)
+		}
 		websiteOnly := p.Key == "graphite" || (p.Key == "agentbar" && runtime.GOARCH != "arm64")
-		if p.JetCode != jetCodes[p.Key] || (p.BrewPackage == "") != (websiteOnly || p.JetCode != "") {
+		if p.JetCode != code || (p.BrewPackage == "") != (websiteOnly || jet) {
 			t.Errorf("%s: unexpected installer JetCode=%q BrewPackage=%q", p.Key, p.JetCode, p.BrewPackage)
 		}
 		if p.RequiresAdmin != (p.Key == "mamp" || p.Key == "windows-app") {
@@ -111,6 +120,7 @@ func TestRejectUnavailableInstallers(t *testing.T) {
 	s.Shutdown()
 	for key, want := range map[string]string{
 		"pnpm --unknown": "未收录", "graphite": "官网", "mamp": "管理员", "windows-app": "管理员",
+		"dotcover": "官网", "resharper": "官网", "resharper-cpp": "官网",
 	} {
 		if err := s.Start(key); err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("Start(%q): expected error containing %q, got %v", key, want, err)

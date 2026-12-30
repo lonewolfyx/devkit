@@ -98,8 +98,11 @@ struct ProductIcon: View {
                     .overlay(shape.stroke(Color.black.opacity(0.08), lineWidth: 0.7))
                     .shadow(color: .black.opacity(0.10), radius: 2, y: 1)
             } else {
-                // Most macOS icons use the middle 104 of 128 points. These three fill the bitmap.
-                let fullSize = ["graphite", "mamp", "hbuilderx"].contains(key)
+                // Most macOS icons use the middle 104 of 128 points. These marks fill the bitmap.
+                let fullSize = [
+                    "graphite", "mamp", "hbuilderx", "clion", "dotcover", "dotmemory", "dottrace",
+                    "resharper", "resharper-cpp", "rubymine",
+                ].contains(key)
                 let imageSize = fullSize ? size : (size * 128 / 104).rounded()
                 Image(nsImage: Art.image("icons/" + key)).resizable().interpolation(.high)
                     .frame(width: imageSize, height: imageSize)

@@ -73,11 +73,15 @@ func latest(ctx context.Context, code, arch string) (artifact, error) {
 	if err = json.NewDecoder(io.LimitReader(body, 2<<20)).Decode(&releases); err != nil || len(releases[code]) == 0 {
 		return artifact{}, errors.New("暂时无法读取官方版本信息，请稍后再试")
 	}
-	platform := "mac"
+	files := releases[code][0].Downloads
+	a := files["mac"]
 	if arch == "arm64" {
-		platform = "macM1"
+		// dotMemory and dotTrace use macARM64 instead of the IDEs' macM1.
+		var ok bool
+		if a, ok = files["macM1"]; !ok {
+			a = files["macARM64"]
+		}
 	}
-	a := releases[code][0].Downloads[platform]
 	if !strings.HasSuffix(a.Link, ".dmg") || a.Size < 1 || a.ChecksumLink != a.Link+".sha256" {
 		return artifact{}, errors.New("未找到适配此 Mac 的安装包")
 	}

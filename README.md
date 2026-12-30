@@ -43,7 +43,8 @@ PortKit 通过系统 `lsof` 查看当前账户可见的 TCP 监听和 UDP 本地
 
 | 分类 | 软件 | 获取方式 |
 | --- | --- | --- |
-| JetBrains | WebStorm、IntelliJ IDEA、PyCharm、PhpStorm、RustRover、DataGrip | 下载当前芯片对应的官方稳定版 DMG，校验大小和 SHA-256 后在访达中查看 |
+| 开发（JetBrains） | CLion、DataGrip、dotMemory、dotTrace、GoLand、IntelliJ IDEA、PhpStorm、PyCharm、Rider、RubyMine、RustRover、WebStorm | 下载当前芯片对应的官方稳定版 DMG，校验大小和 SHA-256 后在访达中查看 |
+| 开发（JetBrains） | dotCover、ReSharper、ReSharper C++ | 在详情页前往官网，查看扩展或命令行工具的使用方式 |
 | 前端工具 | npm、pnpm | Homebrew 的 node（含 npm）与 pnpm |
 | 小程序 | 微信开发者工具 | wechatwebdevtools |
 | 图形设计 | Figma | figma |
@@ -68,7 +69,7 @@ make build                  # 构建两个应用
 make build-app APP=portkit  # 单独构建 PortKit，APP=devkit 可单独构建 DevKit
 make test                   # 本地单元和集成测试
 make check                  # 检查两个 Swift 原生模块，运行 Go vet 和并发检测
-make live                   # 在线核对 6 个 JetBrains 下载源
+make live                   # 在线核对 12 个 JetBrains 下载源
 make package                # 验证签名，在各自 build 目录生成 ZIP
 ```
 

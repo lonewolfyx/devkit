@@ -115,7 +115,7 @@ struct DevKitView: View {
         let available = max(0, width - inset * 2)
         VStack(spacing: 0) {
             HStack(spacing: 10) {
-                if (model.section == "all" || model.section == "JetBrains") && !model.isSearching {
+                if model.isCollection && !model.isSearching {
                     ToolbarControl(icon: "chevron.left", hint: "返回探索") { model.jump("explore") }
                 }
                 VStack(alignment: .leading, spacing: 0) {

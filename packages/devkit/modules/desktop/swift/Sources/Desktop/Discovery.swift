@@ -38,23 +38,25 @@ struct Discovery: View {
                 }
             }
             section("开发必备", products: featured, width: width, destination: "all")
-            section("人工智能", products: Array(aiProducts.prefix(columns)), width: width)
+            if !aiProducts.isEmpty {
+                section("人工智能", products: Array(aiProducts.prefix(columns)), width: width)
+            }
             categoryShelves(excluding: Set(featured.map(\.key)), spacing: spacing)
         }
     }
 
     private func categoryShelves(excluding featured: Set<String>, spacing: CGFloat) -> some View {
-        let names = ["终端与远程连接"] + WorkspaceModel.collections.map(\.name)
+        let categories = model.categories.filter { $0.name != "人工智能" }
         let split = StoreRow.columns(for: width) >= 4
         let shelfWidth = split ? (width - StoreRow.columnGap) / 2 : width
         let columns = StoreRow.columns(for: shelfWidth)
         let column = GridItem(.fixed(shelfWidth), spacing: StoreRow.columnGap)
         return LazyVGrid(columns: Array(repeating: column, count: split ? 2 : 1), spacing: spacing) {
-            ForEach(names, id: \.self) { name in
-                let preview = model.previewProducts(in: name, excluding: featured, limit: columns)
-                if !preview.isEmpty {
-                    section(name, products: preview, width: shelfWidth)
-                }
+            ForEach(categories) { category in
+                let fresh = category.products.filter { !featured.contains($0.key) }
+                let repeated = category.products.filter { featured.contains($0.key) }
+                let preview = Array((fresh + repeated).prefix(columns))
+                section(category.name, products: preview, width: shelfWidth)
             }
         }
     }

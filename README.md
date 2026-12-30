@@ -54,8 +54,7 @@ PortKit 通过系统 `lsof` 查看当前账户可见的 TCP 监听和 UDP 本地
 | 开发环境 | npm、pnpm、MAMP PRO、OrbStack、MAMP | Homebrew 安装，npm 随 Node.js 提供，MAMP 两个版本共用安装包，分别检测 |
 | 终端与远程连接 | Termius、Warp、Windows App | Homebrew |
 | 人工智能（AI 编程助手） | Codex、Claude Code、Claude Desktop | Homebrew |
-| 人工智能（AI 开发环境） | ZCode、Kiro、Antigravity IDE、Qoder、Qoder CN、TRAE CN | Homebrew |
-| 人工智能（AI 对话与办公） | 千问、WorkBuddy AI | Homebrew |
+| 人工智能（AI 配套服务） | ZCode、Kiro、Antigravity IDE、Qoder、Qoder CN、TRAE CN、千问、WorkBuddy AI | Homebrew |
 | 人工智能（AI 辅助工具） | AgentBar、CC Switch | Homebrew，AgentBar 仅支持 Apple Silicon |
 | 图形设计 | Figma、Sketch、ExcalidrawZ | Homebrew |
 | 产品与项目管理 | Axure RP、Xmind | Homebrew |

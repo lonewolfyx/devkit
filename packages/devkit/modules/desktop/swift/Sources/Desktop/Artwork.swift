@@ -100,7 +100,8 @@ struct ProductIcon: View {
             } else {
                 // Most macOS icons use the middle 104 of 128 points. These marks fill the bitmap.
                 let fullSize = [
-                    "graphite", "mamp", "hbuilderx", "clion", "dotcover", "dotmemory", "dottrace",
+                    "graphite", "mamp", "mamp-free", "hbuilderx",
+                    "clion", "dotcover", "dotmemory", "dottrace",
                     "resharper", "resharper-cpp", "rubymine",
                 ].contains(key)
                 let imageSize = fullSize ? size : (size * 128 / 104).rounded()

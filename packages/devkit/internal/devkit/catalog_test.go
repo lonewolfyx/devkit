@@ -19,18 +19,19 @@ func TestCatalog(t *testing.T) {
 		{"数据库管理", "navicat"},
 		{"接口调试", "postman apifox"},
 		{"浏览器与网络调试", "chrome proxyman"},
-		{"版本控制", "git sourcetree graphite"},
-		{"开发环境", "npm pnpm mamp orbstack"},
+		{"版本控制", "git sourcetree graphite beyond-compare kdiff3"},
+		{"开发环境", "npm pnpm mamp orbstack mamp-free"},
 		{"终端与远程连接", "termius warp windows-app"},
-		{"人工智能", "codex claude zcode claude-desktop kiro agentbar cc-switch"},
-		{"图形设计", "figma sketch"},
+		{"人工智能", "codex claude zcode claude-desktop kiro agentbar cc-switch antigravity-ide qoder qoder-cn trae-cn workbuddy-ai qianwen"},
+		{"图形设计", "figma sketch excalidrawz"},
 		{"产品与项目管理", "axure xmind"},
-		{"笔记与知识管理", "obsidian sublime-text"},
+		{"笔记与知识管理", "obsidian sublime-text typora youdaonote"},
 		{"网络代理", "clash-verge"},
+		{"系统工具", "mole purge the-unarchiver"},
 	}
 	products := (&Service{}).Catalog()
-	if len(products) != 47 {
-		t.Fatalf("got %d products, want 47", len(products))
+	if len(products) != 62 {
+		t.Fatalf("got %d products, want 62", len(products))
 	}
 	seen := map[string]bool{}
 	i := 0
@@ -76,7 +77,7 @@ func TestCatalogInstallers(t *testing.T) {
 		if p.JetCode != code || (p.BrewPackage == "") != (websiteOnly || jet) {
 			t.Errorf("%s: unexpected installer JetCode=%q BrewPackage=%q", p.Key, p.JetCode, p.BrewPackage)
 		}
-		if p.RequiresAdmin != (p.Key == "mamp" || p.Key == "windows-app") {
+		if p.RequiresAdmin != slices.Contains([]string{"mamp", "mamp-free", "windows-app"}, p.Key) {
 			t.Errorf("%s: incorrect administrator requirement", p.Key)
 		}
 		if p.BrewPackage != "" && p.Cask != (p.Command == "" || p.Key == "claude") {
@@ -86,6 +87,8 @@ func TestCatalogInstallers(t *testing.T) {
 	for key, cask := range map[string]string{
 		"claude": "claude-code", "claude-desktop": "claude", "vscode": "visual-studio-code",
 		"clash-verge": "clash-verge-rev", "navicat": "navicat-premium", "axure": "axure-rp",
+		"mamp-free": "mamp", "mole": "mole-app", "qoder": "qoder", "qoder-cn": "qoder-cn",
+		"antigravity-ide": "antigravity-ide", "workbuddy-ai": "workbuddy-ai", "trae-cn": "trae-cn",
 	} {
 		p, err := product(key)
 		if err != nil || !slices.Equal(brewArgs(p), []string{"install", "--cask", cask}) {
@@ -120,7 +123,8 @@ func TestRejectUnavailableInstallers(t *testing.T) {
 	s.Shutdown()
 	for key, want := range map[string]string{
 		"pnpm --unknown": "未收录", "graphite": "官网", "mamp": "管理员", "windows-app": "管理员",
-		"dotcover": "官网", "resharper": "官网", "resharper-cpp": "官网",
+		"mamp-free": "管理员",
+		"dotcover":  "官网", "resharper": "官网", "resharper-cpp": "官网",
 	} {
 		if err := s.Start(key); err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("Start(%q): expected error containing %q, got %v", key, want, err)

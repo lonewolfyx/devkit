@@ -138,6 +138,19 @@ var catalog = slices.Concat(
 			Vendor:  "Graphite", Website: "https://www.graphite.com/docs/menu-bar-app",
 			BundleIDs: []string{"com.electron.withgraphite"},
 		},
+		{
+			Key: "beyond-compare", Name: "Beyond Compare", Subtitle: "文件与目录比较",
+			Summary: "对比两个目录或文件的内容，逐项合并修改，也可以同步文件夹。",
+			Vendor:  "Scooter Software", Website: "https://www.scootersoftware.com/",
+			BundleIDs: []string{"com.ScooterSoftware.BeyondCompare"}, BrewPackage: "beyond-compare",
+		},
+		{
+			Key: "kdiff3", Name: "KDiff3", Subtitle: "三方比较与合并",
+			Summary: "比较两份或三份文件与目录，查看逐行差异并解决 Git 合并冲突。",
+			Vendor:  "KDE", Website: "https://apps.kde.org/kdiff3/",
+			BundleIDs: []string{"org.kde.KDiff3"}, AppNames: []string{"kdiff3.app"},
+			BrewPackage: "kdiff3",
+		},
 	}),
 	group("开发环境", "shippingbox", []desktop.Product{
 		{
@@ -162,6 +175,13 @@ var catalog = slices.Concat(
 			Summary: "在 Mac 上运行 Docker 容器和 Linux 虚拟机，管理镜像、网络和本地服务。安装后打开应用完成配置。",
 			Vendor:  "OrbStack", Website: "https://orbstack.dev/download",
 			BundleIDs: []string{"dev.kdrag0n.MacVirt"}, BrewPackage: "orbstack",
+		},
+		{
+			Key: "mamp-free", Name: "MAMP", Subtitle: "本地 Web 环境 · 普通版",
+			Summary: "在本机启动 Apache 或 Nginx、PHP 和 MySQL，测试网站。普通版与 MAMP PRO 共用安装包。",
+			Vendor:  "MAMP GmbH", Website: "https://www.mamp.info/en/downloads/",
+			BundleIDs: []string{"de.appsolute.MAMP"}, AppNames: []string{"MAMP/MAMP.app", "MAMP.app"},
+			BrewPackage: "mamp", RequiresAdmin: true,
 		},
 	}),
 	group("终端与远程连接", "terminal", []desktop.Product{
@@ -227,6 +247,44 @@ var catalog = slices.Concat(
 			Vendor:  "farion1231", Website: "https://github.com/farion1231/cc-switch",
 			BundleIDs: []string{"com.ccswitch.desktop"}, BrewPackage: "cc-switch",
 		},
+		{
+			Key: "antigravity-ide", Name: "Antigravity IDE", Subtitle: "AI 编程环境",
+			Summary: "在编辑器中让编程智能体阅读项目、修改代码并运行测试，逐项检查改动。",
+			Vendor:  "Google", Website: "https://antigravity.google/product/antigravity-ide",
+			BundleIDs: []string{"com.google.antigravity-ide"}, BrewPackage: "antigravity-ide",
+		},
+		{
+			Key: "qoder", Name: "Qoder", Subtitle: "AI 编程助手 · 国际版",
+			Summary: "结合项目代码回答问题，规划跨文件修改并审阅智能体生成的代码。",
+			Vendor:  "Qoder", Website: "https://qoder.com/",
+			BundleIDs: []string{"com.qoder.app"}, BrewPackage: "qoder",
+		},
+		{
+			Key: "qoder-cn", Name: "Qoder CN", Subtitle: "AI 编程助手 · 中国版",
+			Summary: "使用 Qoder 中国版理解项目结构、补全代码并协助排查错误。",
+			Vendor:  "Qoder", Website: "https://qoder.cn/",
+			BundleIDs: []string{"com.qodercn.app", "com.aliyun.lingma.ide"}, BrewPackage: "qoder-cn",
+		},
+		{
+			Key: "trae-cn", Name: "TRAE CN", Subtitle: "AI 编程环境 · 中国版",
+			Summary: "通过对话生成和修改代码，结合编辑器、终端与预览检查运行效果。",
+			Vendor:  "字节跳动", Website: "https://www.trae.com.cn/",
+			BundleIDs: []string{"cn.trae.app"}, AppNames: []string{"Trae CN.app"},
+			BrewPackage: "trae-cn",
+		},
+		{
+			Key: "workbuddy-ai", Name: "WorkBuddy AI", Subtitle: "AI 办公助手",
+			Summary: "用自然语言安排办公任务，整理本地文件、汇总资料和生成文档。",
+			Vendor:  "腾讯", Website: "https://www.workbuddy.ai/",
+			BundleIDs: []string{"com.workbuddy.workbuddy-ai"}, BrewPackage: "workbuddy-ai",
+		},
+		{
+			Key: "qianwen", Name: "千问", Subtitle: "桌面 AI 助手",
+			Summary: "使用千问（Qianwen）进行问答、分析文档、提炼要点和辅助写作。",
+			Vendor:  "阿里巴巴", Website: "https://www.qianwen.com/qianwen",
+			BundleIDs: []string{"com.alibaba.tongyi"}, AppNames: []string{"Qianwen.app", "千问.app"},
+			BrewPackage: "qianwen",
+		},
 	}),
 	group("图形设计", "paintbrush", []desktop.Product{
 		{
@@ -240,6 +298,12 @@ var catalog = slices.Concat(
 			Summary: "绘制矢量图形、设计应用界面，使用组件库和交互原型与团队协作。",
 			Vendor:  "Sketch", Website: "https://www.sketch.com/downloads/mac/",
 			BundleIDs: []string{"com.bohemiancoding.sketch3"}, BrewPackage: "sketch",
+		},
+		{
+			Key: "excalidrawz", Name: "ExcalidrawZ", Subtitle: "手绘风格白板",
+			Summary: "用 Excalidraw 绘制流程图、架构图与界面草图，管理和导出画布。",
+			Vendor:  "Chocoford", Website: "https://excalidrawz.chocoford.com/",
+			BundleIDs: []string{"com.chocoford.excalidraw"}, BrewPackage: "excalidrawz",
 		},
 	}),
 	group("产品与项目管理", "list.bullet.rectangle", []desktop.Product{
@@ -270,6 +334,18 @@ var catalog = slices.Concat(
 			Vendor:  "Sublime HQ", Website: "https://www.sublimetext.com/download",
 			BundleIDs: []string{"com.sublimetext.4"}, BrewPackage: "sublime-text",
 		},
+		{
+			Key: "typora", Name: "Typora", Subtitle: "Markdown 编辑器",
+			Summary: "直接在文档中预览 Markdown 排版，编辑表格、公式和代码块。",
+			Vendor:  "AppMakes", Website: "https://typora.io/",
+			BundleIDs: []string{"abnerworks.Typora"}, BrewPackage: "typora",
+		},
+		{
+			Key: "youdaonote", Name: "有道云笔记", Subtitle: "云端笔记与同步",
+			Summary: "记录笔记、收藏网页和整理文档，在多台设备之间同步资料。",
+			Vendor:  "网易有道", Website: "https://note.youdao.com/",
+			BundleIDs: []string{"ynote-desktop", "com.youdao.note.YoudaoNoteMac"}, BrewPackage: "youdaonote",
+		},
 	}),
 	group("网络代理", "network", []desktop.Product{
 		{
@@ -277,6 +353,26 @@ var catalog = slices.Concat(
 			Summary: "使用 Clash Verge Rev 管理代理配置与分流规则，查看网络连接和流量。",
 			Vendor:  "Clash Verge Rev", Website: "https://www.clashverge.dev/",
 			BundleIDs: []string{"io.github.clash-verge-rev.clash-verge-rev"}, BrewPackage: "clash-verge-rev",
+		},
+	}),
+	group("系统工具", "wrench.and.screwdriver", []desktop.Product{
+		{
+			Key: "mole", Name: "Mole", Subtitle: "磁盘分析与清理",
+			Summary: "查看磁盘空间分布，定位大文件，清理缓存和已卸载应用的残留文件。",
+			Vendor:  "Tw93", Website: "https://mole.fit/",
+			BundleIDs: []string{"com.tw93.MoleApp"}, BrewPackage: "mole-app",
+		},
+		{
+			Key: "purge", Name: "Purge", Subtitle: "缓存清理",
+			Summary: "扫描应用缓存和临时文件，确认清单后将选中的文件移到废纸篓。",
+			Vendor:  "Jithin Sabu", Website: "https://purgemac.com/",
+			BundleIDs: []string{"io.getpurge.app"}, BrewPackage: "purge",
+		},
+		{
+			Key: "the-unarchiver", Name: "The Unarchiver", Subtitle: "压缩文件解压",
+			Summary: "在访达中解压 ZIP、RAR、7z 等格式的压缩包，设置解压位置和文件名编码。",
+			Vendor:  "MacPaw", Website: "https://theunarchiver.com/",
+			BundleIDs: []string{"com.macpaw.site.theunarchiver", "cx.c3.theunarchiver"}, BrewPackage: "the-unarchiver",
 		},
 	}),
 )

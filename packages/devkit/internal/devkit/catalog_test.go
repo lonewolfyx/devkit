@@ -15,7 +15,7 @@ func TestCatalog(t *testing.T) {
 	// Keys are persisted in tasks.json, and first appearance determines sidebar order.
 	want := []struct{ name, keys string }{
 		{"开发", "clion datagrip dotcover dotmemory dottrace goland idea phpstorm pycharm resharper resharper-cpp rider rubymine rustrover webstorm vscode"},
-		{"小程序(傻逼)", "wechat hbuilderx"},
+		{"傻逼小程序", "wechat hbuilderx"},
 		{"数据库管理", "navicat"},
 		{"接口调试", "postman apifox"},
 		{"浏览器与网络调试", "chrome proxyman"},

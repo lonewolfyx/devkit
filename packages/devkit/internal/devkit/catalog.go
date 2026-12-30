@@ -224,10 +224,11 @@ var catalog = slices.Concat(
 			BundleIDs: []string{"dev.zcode.app"}, BrewPackage: "zcode",
 		},
 		{
-			Key: "claude-desktop", Name: "Claude", Subtitle: "桌面 AI 助手",
-			Summary: "在 Claude 桌面应用中对话、分析文档、撰写内容和辅助编程。",
+			Key: "claude-desktop", Name: "Claude Desktop", Subtitle: "桌面 AI 助手",
+			Summary: "在 Claude Desktop 中对话、分析文档、撰写内容和辅助编程。",
 			Vendor:  "Anthropic", Website: "https://claude.com/download",
-			BundleIDs: []string{"com.anthropic.claudefordesktop"}, BrewPackage: "claude",
+			BundleIDs: []string{"com.anthropic.claudefordesktop"}, AppNames: []string{"Claude.app"},
+			BrewPackage: "claude",
 		},
 		{
 			Key: "kiro", Name: "Kiro", Subtitle: "AI 编程环境",

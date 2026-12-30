@@ -28,10 +28,10 @@ type Backend interface {
 }
 
 type Product struct {
-	Key, Name, Group, Subtitle, Summary, Vendor, Website string
-	BundleIDs, AppNames                                  []string
-	Command, BrewPackage, JetCode                        string
-	Cask                                                 bool
+	Key, Name, Group, GroupSymbol, Subtitle, Summary, Vendor, Website string
+	BundleIDs, AppNames                                               []string
+	Command, BrewPackage, JetCode                                     string
+	Cask, RequiresAdmin                                               bool
 }
 
 type EnvironmentInfo struct {

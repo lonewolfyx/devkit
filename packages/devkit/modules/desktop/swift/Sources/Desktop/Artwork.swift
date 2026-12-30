@@ -98,9 +98,9 @@ struct ProductIcon: View {
                     .overlay(shape.stroke(Color.black.opacity(0.08), lineWidth: 0.7))
                     .shadow(color: .black.opacity(0.10), radius: 2, y: 1)
             } else {
-                // Most macOS icon files use only the center 104 of 128 points.
-                // Size the bitmap directly so the symbol stays sharp on 1× displays.
-                let imageSize = (size * 128 / 104).rounded()
+                // Most macOS icons use the middle 104 of 128 points. These three fill the bitmap.
+                let fullSize = ["graphite", "mamp", "hbuilderx"].contains(key)
+                let imageSize = fullSize ? size : (size * 128 / 104).rounded()
                 Image(nsImage: Art.image("icons/" + key)).resizable().interpolation(.high)
                     .frame(width: imageSize, height: imageSize)
             }
@@ -110,15 +110,16 @@ struct ProductIcon: View {
 
 struct Feature: View {
     let key: String
+    let caption: String
     let width: CGFloat
     let height: CGFloat
     let action: () -> Void
     @State private var hover = false
-    private var copy: (String, String, String) {
+    private var copy: (String, String) {
         switch key {
-        case "jetbrains": return ("开发者精选", "JetBrains 系列", "6 款专业开发工具")
-        case "figma": return ("设计与协作", "Figma", "从灵感到原型")
-        default: return ("智能开发", "AI 编程助手", "探索 3 款编程工具")
+        case "jetbrains": return ("开发者精选", "JetBrains 系列")
+        case "figma": return ("设计与协作", "Figma")
+        default: return ("智能开发", "AI 编程助手")
         }
     }
 
@@ -149,7 +150,7 @@ struct Feature: View {
                         .system(size: min(32, width * (key == "figma" ? 0.073 : 0.063)), weight: .bold)
                     )
                     .tracking(-0.7).lineLimit(1).minimumScaleFactor(0.87)
-                    Text(copy.2).font(.system(size: min(15, max(12, width * 0.031))))
+                    Text(caption).font(.system(size: min(15, max(12, width * 0.031))))
                 }
                 .foregroundColor(dark ? .white : Color(white: 0.07))
                 .padding(.leading, width * 0.055)

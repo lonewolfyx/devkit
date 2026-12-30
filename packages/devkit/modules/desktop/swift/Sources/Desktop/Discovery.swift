@@ -4,13 +4,19 @@ struct Discovery: View {
     @ObservedObject var model: WorkspaceModel
     let width: CGFloat
     let height: CGFloat
-    private let stories = ["jetbrains", "figma", "ai"]
     private let essentials = [
-        "webstorm", "idea", "pycharm", "git", "pnpm", "wechat",
-        "sourcetree", "navicat", "figma", "datagrip", "npm", "rustrover",
+        "webstorm", "vscode", "idea", "git", "pnpm", "postman",
+        "orbstack", "navicat", "figma", "goland", "chrome", "warp",
+        "sourcetree", "pycharm", "wechat",
     ]
 
     var body: some View {
+        let aiProducts = model.products(in: "人工智能")
+        let stories = [
+            ("jetbrains", "\(model.products(in: "JetBrains").count) 款专业开发工具"),
+            ("figma", "从灵感到原型"),
+            ("ai", "探索 \(aiProducts.count) 款 AI 工具"),
+        ]
         let storyCount = width >= 1140 ? 3 : 2
         let gaps = StoreRow.columnGap * CGFloat(storyCount - 1)
         let featureWidth = max(0, width - gaps) / CGFloat(storyCount)
@@ -19,32 +25,30 @@ struct Discovery: View {
         let featured = essentials.prefix(3 * columns)
         VStack(alignment: .leading, spacing: height < 700 ? 20 : 28) {
             HStack(spacing: StoreRow.columnGap) {
-                ForEach(stories.prefix(storyCount), id: \.self) { key in
-                    Feature(key: key, width: featureWidth, height: featureHeight) {
+                ForEach(stories.prefix(storyCount), id: \.0) { key, caption in
+                    Feature(key: key, caption: caption, width: featureWidth, height: featureHeight) {
                         switch key {
                         case "jetbrains": model.jump("JetBrains")
                         case "figma": if let p = model.product("figma") { model.panel = .product(p) }
-                        case "ai": model.jump("AI 编程")
+                        case "ai": model.jump("人工智能")
                         default: break
                         }
                     }
                 }
             }
-            section("开发必备", products: featured.compactMap(model.product), showAll: true)
-            section("AI 编程助手", products: model.products.filter { $0.group == "AI 编程" })
+            section("开发必备", products: featured.compactMap(model.product), destination: "all")
+            section("人工智能", products: Array(aiProducts.prefix(columns)), destination: "人工智能")
         }
     }
 
-    func section(_ title: String, products: [Product], showAll: Bool = false) -> some View {
+    func section(_ title: String, products: [Product], destination: String) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             Divider()
             HStack(alignment: .firstTextBaseline) {
                 Text(title).font(.system(size: 18, weight: .semibold)).accessibilityAddTraits(.isHeader)
                 Spacer()
-                if showAll {
-                    Button("查看全部") { model.jump("all") }.buttonStyle(.plain)
-                        .foregroundColor(.blue).font(.system(size: 14))
-                }
+                Button("查看全部") { model.jump(destination) }.buttonStyle(.plain)
+                    .foregroundColor(.blue).font(.system(size: 14))
             }.padding(.top, 12).padding(.bottom, 4)
             AppShelf(model: model, products: products, width: width)
         }

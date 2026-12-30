@@ -17,37 +17,6 @@ import (
 	"time"
 )
 
-func TestCatalog(t *testing.T) {
-	products := (&Service{}).Catalog()
-	seen, groups := map[string]bool{}, map[string]bool{}
-	jetCount := 0
-	for _, p := range products {
-		if p.Key == "" || seen[p.Key] || p.Name == "" {
-			t.Fatalf("empty or duplicate product %s", p.Key)
-		}
-		seen[p.Key] = true
-		groups[p.Group] = true
-		if (p.Command == "") == (len(p.BundleIDs) == 0) {
-			t.Fatalf("%s must have a command OR a bundle", p.Name)
-		}
-		if (p.JetCode == "") == (p.BrewPackage == "") {
-			t.Fatalf("%s must have exactly one installer", p.Name)
-		}
-		if !strings.HasPrefix(p.Website, "https://") {
-			t.Fatal("expected HTTPS", p.Key)
-		}
-		if p.JetCode != "" {
-			jetCount++
-		}
-	}
-	if len(seen) != 16 || len(groups) != 7 || jetCount != 6 {
-		t.Fatal("catalog counts changed")
-	}
-	if err := (&Service{}).Start("pnpm --unknown"); err == nil {
-		t.Fatal("arbitrary packages must not be accepted")
-	}
-}
-
 func TestTrust(t *testing.T) {
 	for _, s := range []string{"https://jetbrains.com.evil.example/app.dmg", "https://eviljetbrains.com", "http://download.jetbrains.com/", "https://user@download.jetbrains.com/app", "https://cdn.jetbrains.com:4000/", "file:///tmp/file"} {
 		u, err := url.Parse(s)

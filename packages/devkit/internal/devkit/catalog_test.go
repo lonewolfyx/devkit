@@ -1,0 +1,122 @@
+package devkit
+
+import (
+	"image/png"
+	"net/url"
+	"os"
+	"path/filepath"
+	"runtime"
+	"slices"
+	"strings"
+	"testing"
+)
+
+func TestCatalog(t *testing.T) {
+	// Keys are persisted in tasks.json, and first appearance determines sidebar order.
+	want := []struct{ name, keys string }{
+		{"开发", "webstorm idea pycharm phpstorm rustrover goland rider vscode"},
+		{"小程序(傻逼)", "wechat hbuilderx"},
+		{"数据库管理", "datagrip navicat"},
+		{"接口调试", "postman apifox"},
+		{"浏览器与网络调试", "chrome proxyman"},
+		{"版本控制", "git sourcetree graphite"},
+		{"开发环境", "npm pnpm mamp orbstack"},
+		{"终端与远程连接", "termius warp windows-app"},
+		{"人工智能", "codex claude zcode claude-desktop kiro agentbar cc-switch"},
+		{"图形设计", "figma sketch"},
+		{"产品与项目管理", "axure xmind"},
+		{"笔记与知识管理", "obsidian sublime-text"},
+		{"网络代理", "clash-verge"},
+	}
+	products := (&Service{}).Catalog()
+	if len(products) != 40 {
+		t.Fatalf("got %d products, want 40", len(products))
+	}
+	seen := map[string]bool{}
+	i := 0
+	for _, group := range want {
+		symbol := products[i].GroupSymbol
+		for _, key := range strings.Fields(group.keys) {
+			p := products[i]
+			i++
+			if seen[p.Key] || p.Key != key || p.Group != group.name || symbol == "" || p.GroupSymbol != symbol {
+				t.Fatalf("catalog entry %d: got %s/%s (%s), want %s/%s (%s)", i, p.Group, p.Key, p.GroupSymbol, group.name, key, symbol)
+			}
+			seen[p.Key] = true
+			if p.Name == "" || p.Subtitle == "" || p.Vendor == "" || p.Summary == "" {
+				t.Errorf("%s: incomplete product details", key)
+			}
+			u, err := url.Parse(p.Website)
+			if err != nil || u.Scheme != "https" || u.Hostname() == "" {
+				t.Errorf("%s: expected HTTPS website, got %s", key, p.Website)
+			}
+			if (p.Command == "") != (len(p.BundleIDs) > 0) || (p.Command == "") != (len(p.AppNames) > 0) {
+				t.Errorf("%s must have either a command or application names and bundle IDs", key)
+			}
+		}
+	}
+}
+
+func TestCatalogInstallers(t *testing.T) {
+	jetCodes := map[string]string{
+		"webstorm": "WS", "idea": "IIU", "pycharm": "PCP", "phpstorm": "PS",
+		"rustrover": "RR", "datagrip": "DG", "goland": "GO", "rider": "RD",
+	}
+	for _, p := range catalog {
+		websiteOnly := p.Key == "graphite" || (p.Key == "agentbar" && runtime.GOARCH != "arm64")
+		if p.JetCode != jetCodes[p.Key] || (p.BrewPackage == "") != (websiteOnly || p.JetCode != "") {
+			t.Errorf("%s: unexpected installer JetCode=%q BrewPackage=%q", p.Key, p.JetCode, p.BrewPackage)
+		}
+		if p.RequiresAdmin != (p.Key == "mamp" || p.Key == "windows-app") {
+			t.Errorf("%s: incorrect administrator requirement", p.Key)
+		}
+		if p.BrewPackage != "" && p.Cask != (p.Command == "" || p.Key == "claude") {
+			t.Errorf("%s: incorrect Homebrew package type", p.Key)
+		}
+	}
+	for key, cask := range map[string]string{
+		"claude": "claude-code", "claude-desktop": "claude", "vscode": "visual-studio-code",
+		"clash-verge": "clash-verge-rev", "navicat": "navicat-premium", "axure": "axure-rp",
+	} {
+		p, err := product(key)
+		if err != nil || !slices.Equal(brewArgs(p), []string{"install", "--cask", cask}) {
+			t.Errorf("unexpected Homebrew command for %s: %v", key, brewArgs(p))
+		}
+	}
+}
+
+func TestCatalogIcons(t *testing.T) {
+	for _, p := range catalog {
+		// These marks are rendered directly by Artwork.swift.
+		if slices.Contains([]string{"git", "npm", "pnpm", "figma", "claude"}, p.Key) {
+			continue
+		}
+		f, err := os.Open(filepath.Join("..", "..", "resources", "icons", p.Key+".png"))
+		if err != nil {
+			t.Error(err)
+			continue
+		}
+		config, err := png.DecodeConfig(f)
+		f.Close()
+		if err != nil || config.Width != config.Height || config.Width < 128 {
+			t.Errorf("%s: invalid icon %dx%d: %v", p.Key, config.Width, config.Height, err)
+		}
+	}
+}
+
+func TestRejectUnavailableInstallers(t *testing.T) {
+	dir := t.TempDir()
+	s := New(dir, dir, dir)
+	// A regression must never run the real installer during a test.
+	s.Shutdown()
+	for key, want := range map[string]string{
+		"pnpm --unknown": "未收录", "graphite": "官网", "mamp": "管理员", "windows-app": "管理员",
+	} {
+		if err := s.Start(key); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("Start(%q): expected error containing %q, got %v", key, want, err)
+		}
+	}
+	if len(s.Jobs()) != 0 {
+		t.Error("rejected installs must not create jobs")
+	}
+}

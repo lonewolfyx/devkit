@@ -69,7 +69,7 @@ var catalog = slices.Concat(
 			BundleIDs: []string{"com.microsoft.VSCode"}, BrewPackage: "visual-studio-code",
 		},
 	}),
-	group("傻逼小程序", "square.grid.2x2", []desktop.Product{
+	group("小程序", "square.grid.2x2", []desktop.Product{
 		{
 			Key: "wechat", Name: "微信开发者工具", Subtitle: "小程序开发",
 			Summary: "开发和调试微信小程序，模拟不同设备上的运行效果。",

@@ -85,13 +85,6 @@ struct ProductCategory: Identifiable {
 }
 
 @MainActor final class WorkspaceModel: ObservableObject {
-    // These collections combine sidebar categories in the order shown on Explore.
-    static let collections: [(name: String, groups: [String])] = [
-        ("接口与网络调试", ["接口调试", "浏览器与网络调试"]),
-        ("开发环境与版本控制", ["开发环境", "版本控制"]),
-        ("产品与设计", ["图形设计", "产品与项目管理"]),
-    ]
-
     private static let subcategories: [String: [(name: String, keys: [String])]] = [
         "开发环境": [
             ("前端", ["npm", "pnpm"]),
@@ -155,7 +148,7 @@ struct ProductCategory: Identifiable {
 
     var isSearching: Bool { !search.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
     var isCollection: Bool {
-        section == "all" || section == "JetBrains" || Self.collections.contains { $0.name == section }
+        section == "all" || section == "JetBrains"
     }
 
     var librarySections: [ProductCategory]? {
@@ -197,24 +190,8 @@ struct ProductCategory: Identifiable {
         case "all", "explore": return products
         case "JetBrains": return products.filter { $0.vendor == section }
         default:
-            let groups = Self.collections.first { $0.name == section }?.groups ?? [section]
-            return groups.flatMap { name in categories.first { $0.name == name }?.products ?? [] }
+            return categories.first { $0.name == section }?.products ?? []
         }
-    }
-
-    func previewProducts(in section: String, excluding featured: Set<String>, limit: Int) -> [Product] {
-        // Give each category a slot before filling the rest of the row.
-        var represented = Set<String>()
-        var picks = [Product]()
-        var remaining = [Product]()
-        for product in products(in: section) where !featured.contains(product.key) {
-            if represented.insert(product.group).inserted {
-                picks.append(product)
-            } else {
-                remaining.append(product)
-            }
-        }
-        return Array((picks + remaining).prefix(limit))
     }
 
     var arch: String { environment?.arch == "amd64" ? "Intel" : "Apple Silicon" }

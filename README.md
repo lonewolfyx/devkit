@@ -45,16 +45,24 @@ PortKit 通过系统 `lsof` 查看当前账户可见的 TCP 监听和 UDP 本地
 | --- | --- | --- |
 | 开发（JetBrains） | CLion、DataGrip、dotMemory、dotTrace、GoLand、IntelliJ IDEA、PhpStorm、PyCharm、Rider、RubyMine、RustRover、WebStorm | 下载当前芯片对应的官方稳定版 DMG，校验大小和 SHA-256 后在访达中查看 |
 | 开发（JetBrains） | dotCover、ReSharper、ReSharper C++ | 在详情页前往官网，查看扩展或命令行工具的使用方式 |
-| 前端工具 | npm、pnpm | Homebrew 的 node（含 npm）与 pnpm |
-| 小程序 | 微信开发者工具 | wechatwebdevtools |
-| 图形设计 | Figma | figma |
-| Git 工具 | Git、Sourcetree | git、sourcetree |
-| 数据库 | Navicat Premium | navicat-premium |
-| AI 编程 | Codex 桌面版、Claude Code 命令行、ZCode | codex-app、claude-code、zcode |
+| 开发 | Visual Studio Code | Homebrew |
+| 小程序 | 微信开发者工具、HBuilderX | Homebrew |
+| 数据库管理 | Navicat Premium | Homebrew |
+| 接口调试 | Postman、Apifox | Homebrew |
+| 浏览器与网络调试 | Google Chrome、Proxyman | Homebrew |
+| 版本控制 | Git、Sourcetree、Graphite、Beyond Compare、KDiff3 | Graphite 前往官网，其余通过 Homebrew 安装 |
+| 开发环境 | npm、pnpm、MAMP PRO、OrbStack、MAMP | Homebrew 安装，npm 随 Node.js 提供，MAMP 两个版本共用安装包，分别检测 |
+| 终端与远程连接 | Termius、Warp、Windows App | Homebrew |
+| 人工智能 | Codex、Claude Code、ZCode、Claude、Kiro、AgentBar、CC Switch、Antigravity IDE、Qoder、Qoder CN、TRAE CN、WorkBuddy AI、千问 | Homebrew，AgentBar 仅支持 Apple Silicon |
+| 图形设计 | Figma、Sketch、ExcalidrawZ | Homebrew |
+| 产品与项目管理 | Axure RP、Xmind | Homebrew |
+| 笔记与知识管理 | Obsidian、Sublime Text、Typora、有道云笔记 | Homebrew |
+| 网络代理 | Clash Verge | Homebrew |
+| 系统工具 | Mole、Purge、The Unarchiver | Homebrew，Mole 桌面版使用 `mole-app` |
 
 JetBrains 安装包保存在 `~/Downloads/DevKit/`，用户自行挂载并安装。在已安装的软件详情中同样可以下载新包。下载中断后可重试，当前版本会从头下载。任务记录位于 `~/Library/Application Support/DevKit/tasks.json`。
 
-其他软件在用户确认界面中列出的命令后由 [Homebrew](https://brew.sh/zh-cn/) 安装，软件包来自固定目录。未检测到 Homebrew 时提供厂商官网入口。涉及付费授权、登录或额外系统权限的步骤需要用户自行完成。
+支持 [Homebrew](https://brew.sh/zh-cn/) 的软件在用户确认命令后安装。MAMP、MAMP PRO 和 Windows App 需要管理员授权，界面提供可复制到终端执行的命令。未检测到 Homebrew 时提供厂商官网入口。涉及付费授权、登录或额外系统权限的步骤需要用户自行完成。
 
 ## 开发和验证
 

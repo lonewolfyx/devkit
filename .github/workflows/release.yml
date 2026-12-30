@@ -3,22 +3,189 @@ name: Release
 on:
   push:
     tags:
-      - 'v*'
+      - '*-v[0-9]*.[0-9]*.[0-9]*'
+  workflow_dispatch:
+    inputs:
+      app:
+        description: Select the app to trial-package (only generates Actions artifacts)
+        type: choice
+        required: true
+        options: [devkit, portkit]
 
 permissions:
-  contents: write
-  id-token: write
+  contents: read
 
 jobs:
-  release:
-    runs-on: ubuntu-latest
+  build:
+    # A push of an <app>-vX.Y.Z tag runs the full release. Manual dispatch only does trial packaging.
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'push' && !github.event.deleted && !github.event.forced &&
+       startsWith(github.ref, 'refs/tags/'))
+    runs-on: macos-26
+    outputs:
+      title: ${{ steps.target.outputs.title }}
+      file: ${{ steps.target.outputs.file }}
+      tag: ${{ steps.target.outputs.tag }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
 
-#      - uses: lonewolfyx-workflows/npm-public-actions@main
-#        with:
-#          package-manager: pnpm
-
-      - run: npx genereleaselog@latest
+      - name: Resolve app and verify version
+        id: target
+        shell: bash
         env:
-          GITHUB_TOKEN: ${{secrets.GITHUB_TOKEN}}
+          SELECTED_APP: ${{ inputs.app }}
+        run: |
+          set -euo pipefail
+          app="$SELECTED_APP"
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            # On a tag push, the tag name itself carries the app and version.
+            pattern='^([a-z][a-z0-9-]*)-v([0-9]+\.[0-9]+\.[0-9]+)$'
+            if [[ ! "$GITHUB_REF_NAME" =~ $pattern ]]; then
+              echo "::error::Tag must follow <app>-vX.Y.Z, e.g. devkit-v1.2.3"
+              exit 1
+            fi
+            app="${BASH_REMATCH[1]}"
+            requested="${BASH_REMATCH[2]}"
+            # Releases always ship from a commit reachable on main.
+            if ! git merge-base --is-ancestor HEAD origin/main; then
+              echo "::error::Tag $GITHUB_REF_NAME must point to a commit reachable from main"
+              exit 1
+            fi
+          fi
+          case "$app" in
+            devkit|portkit) ;;
+            *) echo "::error::This app is not supported for release"; exit 1 ;;
+          esac
+
+          config="packages/$app/mygo.json"
+          name=$(jq -er '.name | select(test("^[A-Za-z][A-Za-z0-9]*$"))' "$config")
+          version=$(jq -er '.version | select(type == "string")' "$config")
+          number='(0|[1-9][0-9]*)'
+          if [[ ! "$version" =~ ^$number\.$number\.$number$ ]]; then
+            echo "::error file=$config::Use a formal version number in x.y.z format"
+            exit 1
+          fi
+          if [[ "$GITHUB_EVENT_NAME" == push && "$requested" != "$version" ]]; then
+            echo "::error file=$config::Tag does not match the app version, expected $app-v$version"
+            exit 1
+          fi
+          {
+            echo "app=$app"
+            echo "name=$name"
+            echo "version=$version"
+            echo "title=$name v$version"
+            echo "file=$name-$version-macOS-universal.zip"
+            echo "tag=$app-v$version"
+          } >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+
+      - name: Test and package the selected app
+        shell: bash
+        env:
+          APP: ${{ steps.target.outputs.app }}
+          NAME: ${{ steps.target.outputs.name }}
+          VERSION: ${{ steps.target.outputs.version }}
+          FILE: ${{ steps.target.outputs.file }}
+        run: |
+          set -euo pipefail
+          cd -P "$GITHUB_WORKSPACE"
+          xcodebuild -version
+          go test -count=1 "./packages/$APP/..."
+          make package-app APP="$APP" ARCH=universal
+
+          out="packages/$APP/build"
+          bundle="$out/darwin-universal/$NAME.app/Contents"
+          actual=$(plutil -extract CFBundleShortVersionString raw "$bundle/Info.plist")
+          [[ "$actual" == "$VERSION" ]] || { echo "::error::In-app version does not match the config"; exit 1; }
+          for binary in "$bundle/MacOS/$NAME" "$bundle"/Frameworks/*.dylib; do
+            lipo "$binary" -verify_arch arm64 x86_64
+          done
+          mkdir -p dist
+          cp "$out/$NAME-macOS-universal.zip" "dist/$FILE"
+          (cd dist && shasum -a 256 "$FILE" > SHA256SUMS.txt)
+
+          # Only list changes to this app and shared packages since the previous version.
+          {
+            if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+              previous=$(git describe --tags --abbrev=0 --match "$APP-v[0-9]*" HEAD^ 2>/dev/null || true)
+              if [[ -n "$previous" ]]; then
+                git log --no-merges --format='- %s' \
+                  "$previous..HEAD" -- "packages/$APP" packages/shared
+              else
+                echo "$NAME v$VERSION"
+              fi
+            fi
+            echo
+            echo 'Requires macOS 13 or later. Supports Apple Silicon and Intel.'
+            echo 'This build uses ad-hoc signing and has not been notarized by Apple.'
+          } > dist/notes.md
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ steps.target.outputs.tag }}-macOS
+          path: dist/
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    needs: build
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')
+    concurrency:
+      group: publish-${{ needs.build.outputs.tag }}
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: ${{ needs.build.outputs.tag }}-macOS
+          path: dist
+
+      - name: Create the GitHub Release for the app
+        working-directory: dist
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TITLE: ${{ needs.build.outputs.title }}
+          FILE: ${{ needs.build.outputs.file }}
+          TAG: ${{ needs.build.outputs.tag }}
+        run: |
+          set -euo pipefail
+          sha256sum --check SHA256SUMS.txt
+
+          # The tag already exists; publishing is idempotent for workflow re-runs.
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "$TAG is already released, skipping duplicate publish"
+            exit 0
+          fi
+
+          gh release create "$TAG" "$FILE" SHA256SUMS.txt \
+            --repo "$GITHUB_REPOSITORY" --verify-tag --latest=false \
+            --title "$TITLE" --notes-file notes.md
+
+  cleanup-tag:
+    needs: build
+    if: >-
+      always() && needs.build.result == 'failure' &&
+      startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Delete the tag of a failed release build
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          # The tag points at unusable code now; delete it so the fix can re-push the same tag.
+          gh api --method DELETE "repos/$GITHUB_REPOSITORY/git/refs/tags/$TAG"

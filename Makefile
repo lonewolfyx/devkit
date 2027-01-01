@@ -40,7 +40,7 @@ check:
 	$(GO) test -race -count=1 ./...
 
 live:
-	DEVKIT_LIVE=1 $(GO) test -v -count=1 ./packages/devkit/internal/devkit -run '^TestLiveJetBrains$$'
+	DEVKIT_LIVE=1 $(GO) test -v -count=1 -parallel=6 ./packages/devkit/internal/devkit -run '^TestLiveDownloads$$'
 
 package-app: build-app
 	codesign --verify --strict --deep "$(BUNDLE)"

@@ -8,20 +8,68 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"net/url"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 	"testing"
 	"time"
 )
 
 func TestTrust(t *testing.T) {
-	for _, s := range []string{"https://jetbrains.com.evil.example/app.dmg", "https://eviljetbrains.com", "http://download.jetbrains.com/", "https://user@download.jetbrains.com/app", "https://cdn.jetbrains.com:4000/", "file:///tmp/file"} {
-		u, err := url.Parse(s)
-		if err != nil || trustedURL(u) {
+	src, _ := sourceFor("webstorm", "arm64")
+	for _, s := range []string{"https://jetbrains.com.evil.example/app.dmg", "https://eviljetbrains.com", "https://other.jetbrains.com/app.dmg", "http://download.jetbrains.com/", "https://user@download.jetbrains.com/app", "https://download.jetbrains.com:4000/", "file:///tmp/file"} {
+		if src.permits(s) {
 			t.Error("unexpected URL", s)
+		}
+	}
+}
+
+func TestCommandRequiresChecksum(t *testing.T) {
+	for _, key := range []string{"pnpm", "claude"} {
+		src, _ := sourceFor(key, "arm64")
+		src.resolve = nil
+		if _, err := src.latest(t.Context()); err == nil || !strings.Contains(err.Error(), "SHA-256") {
+			t.Fatalf("%s: accepted command without checksum, %v", key, err)
+		}
+	}
+}
+
+func TestRedirectIsScopedToProduct(t *testing.T) {
+	transport := downloadsClient.Transport
+	defer func() { downloadsClient.Transport = transport }()
+	visited := []string{}
+	downloadsClient.Transport = mockTransport(func(req *http.Request) (*http.Response, error) {
+		visited = append(visited, req.URL.Host)
+		location := "https://releases.warp.dev/Warp.dmg"
+		if len(visited) == 2 {
+			location = "https://dl.google.com/other.dmg"
+		}
+		return &http.Response{
+			StatusCode: http.StatusFound,
+			Header:     http.Header{"Location": {location}},
+			Body:       http.NoBody,
+		}, nil
+	})
+	src, _ := sourceFor("warp", "arm64")
+	if _, err := src.open(t.Context(), src.url); err == nil || strings.Join(visited, ",") != "app.warp.dev,releases.warp.dev" {
+		t.Fatalf("unexpected redirect: %v, visits %v", err, visited)
+	}
+}
+
+func TestRejectInvalidFeed(t *testing.T) {
+	transport := downloadsClient.Transport
+	defer func() { downloadsClient.Transport = transport }()
+	src, _ := sourceFor("vscode", "arm64")
+	for _, data := range []string{
+		`{"url":"https://vscode.download.prss.microsoft.com/editor.dmg"}`,
+		`{"url":"https://vscode.download.prss.microsoft.com/editor.dmg","sha256hash":"bad"}`,
+		`{"url":"https://other.example/editor.dmg","sha256hash":"` + strings.Repeat("a", 64) + `"}`,
+	} {
+		downloadsClient.Transport = mockTransport(func(*http.Request) (*http.Response, error) {
+			return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(data))}, nil
+		})
+		if _, err := src.latest(t.Context()); err == nil {
+			t.Fatalf("accepted invalid release: %s", data)
 		}
 	}
 }
@@ -44,6 +92,7 @@ func TestReceive(t *testing.T) {
 	if string(orig) != "original" || !bytes.Equal(saved, payload) {
 		t.Fatal("original modified or download corrupted")
 	}
+	requireQuarantine(t, dest)
 	for _, tc := range []struct {
 		name, hash string
 		size       int64
@@ -79,10 +128,15 @@ func TestJetBrainsMacDownloads(t *testing.T) {
 	transport := downloadsClient.Transport
 	defer func() { downloadsClient.Transport = transport }()
 	downloadsClient.Transport = mockTransport(func(req *http.Request) (*http.Response, error) {
-		return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(releases))}, nil
+		data := releases
+		if name, ok := strings.CutSuffix(req.URL.Path, ".sha256"); ok {
+			data = strings.Repeat("a", 64) + "  " + filepath.Base(name)
+		}
+		return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(data))}, nil
 	})
 	for arch, file := range map[string]string{"amd64": "intel.dmg", "arm64": "arm.dmg"} {
-		a, err := latest(t.Context(), "DM", arch)
+		source, _ := sourceFor("dotmemory", arch)
+		a, err := source.latest(t.Context())
 		if err != nil || a.Link != "https://download.jetbrains.com/"+file {
 			t.Errorf("dotMemory on %s: got %q, %v, want %s", arch, a.Link, err, file)
 		}
@@ -91,7 +145,7 @@ func TestJetBrainsMacDownloads(t *testing.T) {
 
 func TestTasks(t *testing.T) {
 	ready := make(chan struct{})
-	const data = "installer bytes"
+	data := testDiskImage(t)
 	transport := downloadsClient.Transport
 	defer func() { downloadsClient.Transport = transport }()
 	downloadsClient.Transport = mockTransport(func(req *http.Request) (*http.Response, error) {
@@ -115,6 +169,7 @@ func TestTasks(t *testing.T) {
 	})
 	dir := t.TempDir()
 	svc := New(dir, dir, dir)
+	svc.applications = t.TempDir()
 	defer svc.Shutdown()
 	if err := svc.Start("datagrip"); err != nil {
 		t.Fatal(err)
@@ -148,8 +203,9 @@ func TestTasks(t *testing.T) {
 		if j.Key == "datagrip" && j.State != "cancelled" {
 			t.Fatalf("cancel failed: %+v", j)
 		}
-		if j.Key == "webstorm" && (j.State != "success" || j.Done != j.Total || j.Total != int64(len(data))) {
-			t.Fatalf("download failed: %+v", j)
+		if j.Key == "webstorm" && (j.State != "success" || j.Done != int64(len(data)) || j.Total != j.Done ||
+			!executable(filepath.Join(svc.applications, "WebStorm.app/Contents/MacOS/test"))) {
+			t.Fatalf("installation failed: %+v", j)
 		}
 	}
 	if err := restored.ClearFinished(); err != nil || len(restored.Jobs()) > 0 {
@@ -158,26 +214,44 @@ func TestTasks(t *testing.T) {
 	if data2, err := os.ReadFile(filepath.Join(restored.dir, "ws.dmg")); err != nil || string(data2) != data {
 		t.Error("task cleanup removed installer", err)
 	}
+
+	// Saving a newer installer must not mount the image or overwrite either file.
+	if err := svc.Download("webstorm"); err != nil {
+		t.Fatal(err)
+	}
+	svc.wg.Wait()
+	job := svc.records["webstorm"]
+	if job.State != "success" || filepath.Base(job.File) != "ws (1).dmg" {
+		t.Fatalf("download-only failed: %+v", job)
+	}
+	requireQuarantine(t, job.File)
+	svc.Shutdown()
+	for _, key := range []string{"agentbar", "git", "claude", "pnpm", "npm", "resharper"} {
+		if err := svc.Download(key); err == nil || !strings.Contains(err.Error(), "不支持单独下载") {
+			t.Errorf("unexpected download-only result for %s: %v", key, err)
+		}
+	}
 }
 
 func TestBrewAndVersion(t *testing.T) {
 	dir := t.TempDir()
 	// This fake executable only inspects argv. No real installations in tests.
 	brew := filepath.Join(dir, "brew")
-	script := "#!/bin/sh\n[ \"$#\" = 3 ] && [ \"$1\" = install ] && [ \"$2\" = --cask ] && [ \"$3\" = figma ] && exit 0\necho 'Error: test refusal' >&2\nexit 2\n"
+	script := "#!/bin/sh\n[ \"$#\" = 3 ] && [ \"$1\" = install ] && [ \"$2\" = --cask ] && [ \"$3\" = codex-ecosystem/tap/codex-agent-bar ] && exit 0\necho 'Error: test refusal' >&2\nexit 2\n"
 	if err := os.WriteFile(brew, []byte(script), 0700); err != nil {
 		t.Fatal(err)
 	}
-	figma, _ := product("figma")
-	npm, _ := product("npm")
-	report := func(string, string, int64, int64) {}
-	if err := install(t.Context(), brew, figma, report); err != nil {
+	agent, _ := product("agentbar")
+	agent.BrewPackage = "codex-ecosystem/tap/codex-agent-bar"
+	if err := installAgentBar(t.Context(), brew, agent); err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Equal(brewArgs(npm), []string{"install", "node"}) {
-		t.Error("npm ships with node")
+	figma, _ := product("figma")
+	if err := installAgentBar(t.Context(), brew, figma); err == nil {
+		t.Fatal("unexpected brew install")
 	}
-	if err := install(t.Context(), brew, npm, report); err == nil || !strings.Contains(err.Error(), "test refusal") {
+	agent.BrewPackage = "bad"
+	if err := installAgentBar(t.Context(), brew, agent); err == nil || !strings.Contains(err.Error(), "test refusal") {
 		t.Fatal("missing install error", err)
 	}
 	for _, v := range []string{"v9.0.0", "v22.3.0", "v22.14.0"} {

@@ -26,8 +26,8 @@ extension Product: Identifiable {
     public var id: String { key }
     var isCommand: Bool { !command.isEmpty }
     var canDetectInstallation: Bool { isCommand || !bundleIDs.isEmpty }
-    var hasJetBrainsDMG: Bool { !jetCode.isEmpty }
-    var brewCommand: String { "brew install \(cask ? "--cask " : "")\(brewPackage)" }
+    var hasAppArchive: Bool { ["dmg", "zip", "zip-dmg"].contains(installer) }
+    var brewCommand: String { "brew install --cask \(brewPackage)" }
 }
 
 extension Job: Identifiable {
@@ -44,7 +44,8 @@ struct Installation {
         for dir in ["/Applications", NSHomeDirectory() + "/Applications"] {
             urls += product.appNames.map { URL(fileURLWithPath: dir + "/" + $0) }
         }
-        for id in product.bundleIDs {
+        // Some WeChat releases share Electron's default identifier with other apps.
+        for id in product.bundleIDs where id != "com.github.Electron" {
             if let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id) {
                 urls.append(app)
             }
@@ -197,7 +198,7 @@ struct ProductCategory: Identifiable {
     var arch: String { environment?.arch == "amd64" ? "Intel" : "Apple Silicon" }
     var hasHomebrew: Bool { !(environment?.brew.isEmpty ?? true) }
     func canInstall(_ p: Product) -> Bool {
-        p.hasJetBrainsDMG || (hasHomebrew && !p.brewPackage.isEmpty && !p.requiresAdmin)
+        !p.installer.isEmpty || (hasHomebrew && !p.brewPackage.isEmpty)
     }
 
     func product(_ key: String) -> Product? { products.first { $0.key == key } }
@@ -263,12 +264,6 @@ struct ProductCategory: Identifiable {
     func actionText(_ p: Product) -> String {
         if job(p.key)?.active == true { return "进度" }
         if installed[p.key] != nil { return p.isCommand ? "验证" : "打开" }
-        if let j = job(p.key), j.state == "success", !j.file.isEmpty,
-            FileManager.default.fileExists(atPath: j.file)
-        {
-            return "查看"
-        }
-        if p.hasJetBrainsDMG { return "下载" }
         return canInstall(p) ? "安装" : "获取"
     }
 
@@ -288,10 +283,6 @@ struct ProductCategory: Identifiable {
                 }
             }
             panel = nil
-            return
-        }
-        if actionText(p) == "查看", let task = job(p.key) {
-            reveal(task.file)
             return
         }
         panel = .product(p)
@@ -314,8 +305,12 @@ struct ProductCategory: Identifiable {
         } catch { notice = AppNotice(message: error.localizedDescription) }
     }
 
-    func start(_ p: Product) throws {
-        try backend.start(key: p.key)
+    func start(_ p: Product, downloadOnly: Bool) throws {
+        if downloadOnly {
+            try backend.download(key: p.key)
+        } else {
+            try backend.start(key: p.key)
+        }
         jump("downloads")
         jobs = backend.jobs()
         if jobs.contains(where: { $0.active }) { observeTasks() } else { Task { await reload() } }

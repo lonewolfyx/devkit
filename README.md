@@ -17,7 +17,7 @@ DevKit and PortKit are two standalone macOS apps. DevKit helps you set up your d
 
 - **Find software** by name, category, vendor, or purpose. See how to install tools such as Visual Studio Code, GoLand, Postman, and pnpm.
 - **Check your setup** in the Installed tab. Open desktop apps and see the paths and versions of command-line tools. Press `⌘R` to scan again.
-- **Install and download tools** with Homebrew or download official JetBrains DMG files for your Mac’s processor. DevKit verifies each JetBrains download against its SHA-256 checksum. You can track progress in the Downloads tab.
+- **Install tools from official sources.** DevKit selects the download for your Mac, checks published SHA-256 digests when available, and copies apps from DMG and ZIP files into Applications. PKG files open in macOS Installer. Git uses Apple’s Command Line Tools, and only AgentBar uses Homebrew. Track progress in Downloads.
 
 ### PortKit · Troubleshoot port conflicts
 
@@ -45,6 +45,10 @@ From the repository root, run the commands below to reveal the built apps in Fin
 open -R "packages/devkit/build/darwin-$(go env GOARCH)/DevKit.app"
 open -R "packages/portkit/build/darwin-$(go env GOARCH)/PortKit.app"
 ```
+
+### Maintain DevKit downloads
+
+Edit [`downloadList`](packages/devkit/internal/devkit/sources.go) to update official release URLs, package formats, processor variants, or permitted redirect hosts. Match the product key in the [software catalog](packages/devkit/internal/devkit/catalog.go). Run `make check` for local tests. To check official release metadata and read the first 64 bytes of each package without installing anything, run `DEVKIT_ARCH=arm64 make live` and `DEVKIT_ARCH=amd64 make live`.
 
 ### Download a prebuilt app
 

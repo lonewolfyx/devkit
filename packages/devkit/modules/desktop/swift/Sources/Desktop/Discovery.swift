@@ -160,7 +160,14 @@ struct AppEntry: View {
             Button("显示详情") { model.panel = .product(product) }
             Button("前往官网") { if let url = URL(string: product.website) { NSWorkspace.shared.open(url) } }
             if let item = model.installed[product.key] { Button("在访达中显示") { model.reveal(item.path) } }
-            if product.hasJetBrainsDMG { Button("下载最新安装包…") { model.panel = .product(product) } }
+            if product.hasAppArchive && model.installed[product.key] != nil {
+                Button("下载最新安装包…") { model.panel = .product(product) }
+            }
+            if let job = model.job(product.key), !job.file.isEmpty,
+                FileManager.default.fileExists(atPath: job.file)
+            {
+                Button("查看安装包") { model.reveal(job.file) }
+            }
         }
     }
 }

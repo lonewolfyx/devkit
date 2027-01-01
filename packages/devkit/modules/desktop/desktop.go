@@ -23,6 +23,7 @@ type Backend interface {
 	Verify(ctx context.Context, key string) (string, error)
 	Jobs() []Job
 	Start(key string) error
+	Download(key string) error
 	Cancel(key string) error
 	ClearFinished() error
 }
@@ -30,8 +31,7 @@ type Backend interface {
 type Product struct {
 	Key, Name, Group, GroupSymbol, Subtitle, Summary, Vendor, Website string
 	BundleIDs, AppNames                                               []string
-	Command, BrewPackage, JetCode                                     string
-	Cask, RequiresAdmin                                               bool
+	Command, BrewPackage, Installer                                   string
 }
 
 type EnvironmentInfo struct {

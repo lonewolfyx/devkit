@@ -68,31 +68,68 @@ func TestCatalogInstallers(t *testing.T) {
 		"goland": "GO", "idea": "IIU", "phpstorm": "PS", "pycharm": "PCP", "resharper": "",
 		"resharper-cpp": "", "rider": "RD", "rubymine": "RM", "rustrover": "RR", "webstorm": "WS",
 	}
+	seen := map[string]bool{}
+	for _, item := range downloadList {
+		p, err := product(item.key)
+		if err != nil || seen[item.key] || p.Installer != item.format {
+			t.Fatalf("unknown, duplicated or mismatched source: %q", item.key)
+		}
+		switch item.format {
+		case "zip", "zip-dmg", "dmg":
+			if len(p.AppNames) == 0 || len(p.BundleIDs) == 0 {
+				t.Errorf("%s: missing application identity", item.key)
+			}
+		case "pkg":
+		case "binary", "tar.gz":
+			if p.Command == "" || item.resolve == nil {
+				t.Errorf("%s: missing command or release checksum provider", item.key)
+			}
+		default:
+			t.Errorf("%s: unsupported package format %q", item.key, item.format)
+		}
+		seen[item.key] = true
+		for _, arch := range []string{"arm64", "amd64"} {
+			src, ok := sourceFor(item.key, arch)
+			if !ok || !src.permits(src.url) || strings.ContainsAny(src.url, "{}") || strings.Contains(src.url, "brew.sh") {
+				t.Errorf("%s: bad source for %s: %q", item.key, arch, src.url)
+			}
+		}
+	}
+	if _, ok := sourceFor("vscode", "unknown"); ok {
+		t.Error("unsupported architecture should have no download")
+	}
 	for _, p := range catalog {
 		code, jet := jetCodes[p.Key]
 		if (p.Vendor == "JetBrains") != jet || (jet && p.Group != "开发") {
 			t.Errorf("%s: unexpected vendor or group: %s/%s", p.Key, p.Vendor, p.Group)
 		}
-		websiteOnly := p.Key == "graphite" || (p.Key == "agentbar" && runtime.GOARCH != "arm64")
-		if p.JetCode != code || (p.BrewPackage == "") != (websiteOnly || jet) {
-			t.Errorf("%s: unexpected installer JetCode=%q BrewPackage=%q", p.Key, p.JetCode, p.BrewPackage)
+		if code != "" {
+			source, _ := sourceFor(p.Key, runtime.GOARCH)
+			u, err := url.Parse(source.url)
+			if err != nil || u.Query().Get("code") != code || p.Installer != "dmg" {
+				t.Errorf("%s: unexpected JetBrains release", p.Key)
+			}
 		}
-		if p.RequiresAdmin != slices.Contains([]string{"mamp", "mamp-free", "windows-app"}, p.Key) {
-			t.Errorf("%s: incorrect administrator requirement", p.Key)
+		if p.Key == "agentbar" {
+			if p.BrewPackage != arm64Cask("codex-ecosystem/tap/codex-agent-bar") || seen[p.Key] {
+				t.Error("AgentBar must use its Apple Silicon cask only")
+			}
+			continue
 		}
-		if p.BrewPackage != "" && p.Cask != (p.Command == "" || p.Key == "claude") {
-			t.Errorf("%s: incorrect Homebrew package type", p.Key)
+		if p.BrewPackage != "" {
+			t.Errorf("%s unexpectedly uses Homebrew", p.Key)
 		}
-	}
-	for key, cask := range map[string]string{
-		"claude": "claude-code", "claude-desktop": "claude", "vscode": "visual-studio-code",
-		"clash-verge": "clash-verge-rev", "navicat": "navicat-premium", "axure": "axure-rp",
-		"mamp-free": "mamp", "mole": "mole-app", "qoder": "qoder", "qoder-cn": "qoder-cn",
-		"antigravity-ide": "antigravity-ide", "workbuddy-ai": "workbuddy-ai", "trae-cn": "trae-cn",
-	} {
-		p, err := product(key)
-		if err != nil || !slices.Equal(brewArgs(p), []string{"install", "--cask", cask}) {
-			t.Errorf("unexpected Homebrew command for %s: %v", key, brewArgs(p))
+		if p.Key == "git" {
+			if p.Installer != "xcode" || seen[p.Key] {
+				t.Error("Git must use Apple Command Line Tools")
+			}
+			continue
+		}
+		if (jet && code == "") != !seen[p.Key] {
+			t.Errorf("%s: missing or unexpected download", p.Key)
+		}
+		if (p.Installer == "pkg") != slices.Contains([]string{"mamp", "mamp-free", "windows-app", "npm"}, p.Key) {
+			t.Errorf("%s: wrong package type", p.Key)
 		}
 	}
 }
@@ -132,9 +169,9 @@ func TestRejectUnavailableInstallers(t *testing.T) {
 	// A regression must never run the real installer during a test.
 	s.Shutdown()
 	for key, want := range map[string]string{
-		"pnpm --unknown": "未收录", "graphite": "官网", "mamp": "管理员", "windows-app": "管理员",
-		"mamp-free": "管理员",
-		"dotcover":  "官网", "resharper": "官网", "resharper-cpp": "官网",
+		"pnpm --unknown": "未收录", "https://example.com/file.dmg": "未收录",
+		"graphite": "退出", "mamp": "退出", "windows-app": "退出", "mamp-free": "退出",
+		"dotcover": "官网", "resharper": "官网", "resharper-cpp": "官网",
 	} {
 		if err := s.Start(key); err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("Start(%q): expected error containing %q, got %v", key, want, err)

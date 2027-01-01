@@ -8,16 +8,42 @@ struct ProductPanel: View {
     @State private var checking = false
     @State private var problem = ""
     @State private var confirm = false
+    @State private var downloadOnly = false
     @State private var copied = false
     var installation: Installation? { model.installed[product.key] }
     var task: Job? { model.job(product.key) }
     var showBrew: Bool { model.hasHomebrew && !product.brewPackage.isEmpty }
     var needsManualInstall: Bool { installation == nil && !model.canInstall(product) }
     var installMethod: String {
-        if !showBrew { return "前往官网安装" }
-        return product.requiresAdmin ? "终端或官网安装" : "Homebrew"
+        if showBrew { return "Homebrew" }
+        switch product.installer {
+        case "dmg": return "官方下载 · DMG"
+        case "zip": return "官方下载 · ZIP"
+        case "zip-dmg": return "官方下载 · ZIP 内含 DMG"
+        case "pkg": return "官方 PKG · macOS 安装器"
+        case "xcode": return "Apple 命令行工具"
+        case "binary", "tar.gz": return "官方命令行安装程序"
+        default: return "前往官网获取"
+        }
     }
-    var actionLabel: String { product.hasJetBrainsDMG ? "下载安装包" : "安装" }
+    var installDetails: String {
+        switch product.installer {
+        case "dmg", "zip-dmg":
+            return "DevKit 将挂载磁盘映像，把应用复制到“应用程序”，再推出磁盘映像。如出现许可协议，请在系统窗口中确认。"
+        case "zip":
+            return "DevKit 将解压官方安装包，把应用复制到“应用程序”。"
+        case "pkg":
+            return "下载并检查签名后，将打开 macOS 安装器。请按系统提示完成安装和授权。"
+        case "xcode":
+            return "将通过 macOS 请求安装 Apple 命令行工具，其中包含 Git。请在系统对话框中完成安装。"
+        case "binary":
+            return "将从 Anthropic 下载 Claude Code 稳定版，校验 SHA-256 后运行官方安装程序。"
+        case "tar.gz":
+            return "将从 pnpm 官方发布页下载并校验安装包，再运行 pnpm pm setup 配置终端环境。"
+        default:
+            return "DevKit 将通过 Homebrew 执行以下命令。\n\n\(product.brewCommand)"
+        }
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
@@ -66,16 +92,15 @@ struct ProductPanel: View {
                 }
                 if !product.canDetectInstallation {
                     LabeledContent("获取方式", value: "前往官网查看使用说明")
-                } else if product.hasJetBrainsDMG {
-                    Divider()
-                    LabeledContent("下载源", value: "JetBrains 官方稳定版 · DMG")
-                    Divider()
-                    LabeledContent(
-                        "保存到",
-                        value: ((model.environment?.downloads ?? "") as NSString).abbreviatingWithTildeInPath)
                 } else if installation == nil {
                     Divider()
                     LabeledContent("安装方式", value: installMethod)
+                    if product.hasAppArchive || product.installer == "pkg",
+                        let dir = model.environment?.downloads
+                    {
+                        Divider()
+                        LabeledContent("安装包目录", value: (dir as NSString).abbreviatingWithTildeInPath)
+                    }
                 } else if product.isCommand {
                     Divider()
                     LabeledContent("命令") {
@@ -89,15 +114,8 @@ struct ProductPanel: View {
                     }
                 }
             }.padding(15).background(Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 12))
-            if product.hasJetBrainsDMG {
-                Text("下载后自动进行 SHA-256 校验。打开磁盘映像，再将应用拖入“应用程序”即可安装。")
-                    .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-            } else if installation == nil {
+            if installation == nil {
                 if showBrew {
-                    if product.requiresAdmin {
-                        Text("安装需要管理员授权。请复制下方命令到终端执行，或从官网获取安装包。")
-                            .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                    }
                     HStack {
                         Text(product.brewCommand).font(.system(.body, design: .monospaced))
                             .textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
@@ -111,6 +129,8 @@ struct ProductPanel: View {
                     }
                 } else if !product.brewPackage.isEmpty {
                     Text("未检测到 Homebrew，请通过官网下载安装。").foregroundStyle(.secondary)
+                } else if !product.installer.isEmpty {
+                    Text(installDetails).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
             } else if checking {
                 HStack {
@@ -135,6 +155,12 @@ struct ProductPanel: View {
                             Button("再次验证") { Task { await verify() } }.disabled(checking).buttonStyle(
                                 .borderedProminent)
                         } else {
+                            if product.hasAppArchive {
+                                Button("下载最新安装包") {
+                                    downloadOnly = true
+                                    confirm = true
+                                }
+                            }
                             Button("打开") { model.primary(product) }.buttonStyle(.borderedProminent)
                         }
                     }
@@ -143,31 +169,27 @@ struct ProductPanel: View {
                             Link(destination: url) { Label("前往官网", systemImage: "arrow.up.right.square") }
                                 .buttonStyle(.bordered).foregroundColor(.accentColor)
                         }
-                    } else if product.hasJetBrainsDMG || installation == nil {
-                        if let j = task, j.state == "success", !j.file.isEmpty,
-                            FileManager.default.fileExists(atPath: j.file)
-                        {
+                    } else if installation == nil {
+                        if let j = task, !j.file.isEmpty, FileManager.default.fileExists(atPath: j.file) {
                             Button("查看安装包") { model.reveal(j.file) }
-                        } else {
-                            Button(actionLabel) { confirm = true }.buttonStyle(.borderedProminent)
                         }
+                        Button("安装") {
+                            downloadOnly = false
+                            confirm = true
+                        }.buttonStyle(.borderedProminent)
                     }
                 }
             }.controlSize(.large)
         }
         .padding(26).frame(width: 493)
         .task { if product.isCommand && installation != nil { await verify() } }
-        .alert(product.hasJetBrainsDMG ? "下载 \(product.name)？" : "安装 \(product.name)？", isPresented: $confirm) {
+        .alert(downloadOnly ? "下载 \(product.name) 安装包？" : "安装 \(product.name)？", isPresented: $confirm) {
             Button("取消", role: .cancel) {}
-            Button(actionLabel) {
-                do { try model.start(product) } catch { problem = error.devkitMessage }
+            Button(downloadOnly ? "下载" : "安装") {
+                do { try model.start(product, downloadOnly: downloadOnly) } catch { problem = error.devkitMessage }
             }
         } message: {
-            if product.hasJetBrainsDMG {
-                Text("将下载适用于 \(model.arch) 的最新稳定版。安装包可能超过 1 GB，现有应用不会被替换。")
-            } else {
-                Text("DevKit 将在本机执行下列命令，由 Homebrew 下载并安装软件及必要依赖。\n\n\(product.brewCommand)")
-            }
+            Text(downloadOnly ? "将保存适用于 \(model.arch) 的官方安装包。已安装的应用会保留原样。" : installDetails)
         }
     }
 
@@ -211,7 +233,7 @@ struct SettingsPanel: View {
                     )
                 }
                 Divider()
-                LabeledContent("Homebrew") {
+                LabeledContent("Homebrew（AgentBar）") {
                     if model.hasHomebrew {
                         Text(model.environment?.brew ?? "").textSelection(.enabled)
                     } else if let url = URL(string: "https://brew.sh/zh-cn/") {
@@ -273,7 +295,7 @@ struct TaskEntry: View {
                 Text(job.message).foregroundColor(job.state == "failed" ? .red : .secondary)
                     .font(.callout).fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
                 if job.active {
-                    if job.total > 0 {
+                    if job.total > 0 && job.state != "installing" {
                         HStack {
                             ProgressView(value: Double(job.done), total: Double(job.total))
                             Text("\(bytes(job.done)) / \(bytes(job.total))").monospacedDigit().font(.caption)
@@ -290,14 +312,16 @@ struct TaskEntry: View {
                 } else {
                     ProgressView().controlSize(.small)
                 }
-            } else if job.state == "success", !job.file.isEmpty,
-                FileManager.default.fileExists(atPath: job.file)
-            {
-                Button("在访达中显示") { model.reveal(job.file) }
-            } else if job.state == "success", model.installed[product.key] != nil {
-                Button(model.actionText(product)) { model.primary(product) }
             } else {
-                Button("重新尝试") { model.panel = .product(product) }
+                let hasFile = !job.file.isEmpty && FileManager.default.fileExists(atPath: job.file)
+                if hasFile {
+                    Button("查看安装包") { model.reveal(job.file) }
+                }
+                if model.installed[product.key] != nil {
+                    Button(model.actionText(product)) { model.primary(product) }
+                } else if job.state != "success" || !hasFile {
+                    Button("重新尝试") { model.panel = .product(product) }
+                }
             }
         }.padding(.vertical, 9).frame(minHeight: StoreRow.height)
     }

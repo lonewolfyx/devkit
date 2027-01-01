@@ -5,11 +5,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"log"
 	"os"
-	"os/exec"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"sync"
@@ -25,7 +24,7 @@ type Service struct {
 	mu                 sync.Mutex
 	records            map[string]desktop.Job
 	active             map[string]context.CancelFunc
-	brewSlot           chan struct{}
+	applications       string
 	downloads          chan struct{}
 	wg                 sync.WaitGroup
 	closed             bool
@@ -35,7 +34,7 @@ var _ desktop.Backend = (*Service)(nil)
 
 func New(home, downloads, support string) *Service {
 	s := &Service{home: home, dir: filepath.Join(downloads, "DevKit"), history: filepath.Join(support, "tasks.json"),
-		records: map[string]desktop.Job{}, active: map[string]context.CancelFunc{}, brewSlot: make(chan struct{}, 1), downloads: make(chan struct{}, 2)}
+		records: map[string]desktop.Job{}, active: map[string]context.CancelFunc{}, applications: "/Applications", downloads: make(chan struct{}, 2)}
 	var jobs []desktop.Job
 	if b, err := os.ReadFile(s.history); err == nil && json.Unmarshal(b, &jobs) == nil {
 		for _, j := range jobs {
@@ -46,7 +45,7 @@ func New(home, downloads, support string) *Service {
 				j.State = "failed"
 				j.Message = "上次任务中断，请重新尝试"
 			}
-			if j.File != "" && (filepath.Dir(j.File) != s.dir || filepath.Ext(j.File) != ".dmg") {
+			if j.File != "" && (filepath.Dir(j.File) != s.dir || !slices.Contains([]string{".dmg", ".zip", ".pkg"}, filepath.Ext(j.File))) {
 				j.File = ""
 			}
 			s.records[j.Key] = j
@@ -96,15 +95,28 @@ func (s *Service) saveLocked() error {
 	return os.Rename(tmp, s.history)
 }
 
-func (s *Service) Start(key string) error {
+func (s *Service) Start(key string) error { return s.start(key, false) }
+
+// Download lets users save a newer archive without replacing an installed app.
+func (s *Service) Download(key string) error { return s.start(key, true) }
+
+func (s *Service) start(key string, downloadOnly bool) error {
 	p, err := product(key)
 	if err != nil {
 		return err
 	}
-	if p.JetCode == "" {
-		if err := checkBrewInstall(p, brewPath()); err != nil {
-			return err
+	source, direct := sourceFor(key, runtime.GOARCH)
+	if downloadOnly && (!direct || !slices.Contains([]string{"dmg", "zip", "zip-dmg"}, source.format)) {
+		return errors.New("此软件不支持单独下载安装包")
+	}
+	var brew string
+	if p.BrewPackage != "" {
+		brew = brewPath()
+		if brew == "" {
+			return errors.New("未找到 Homebrew，请通过官网获取 AgentBar")
 		}
+	} else if !direct && p.Installer != "xcode" {
+		return errors.New("请通过软件详情中的官网获取此工具")
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -113,6 +125,9 @@ func (s *Service) Start(key string) error {
 	}
 	if _, ok := s.active[key]; ok {
 		return errors.New("此任务正在执行中")
+	}
+	if (key == "mamp" || key == "mamp-free") && (s.active["mamp"] != nil || s.active["mamp-free"] != nil) {
+		return errors.New("MAMP 和 MAMP PRO 共用的安装包正在下载或安装")
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	j := desktop.Job{Key: key, State: "queued", Message: "等待开始", Started: time.Now().UnixMilli()}
@@ -137,32 +152,29 @@ func (s *Service) Start(key string) error {
 		report := func(state, message string, done, total int64) {
 			s.mu.Lock()
 			defer s.mu.Unlock()
-			j.State, j.Message, j.Done, j.Total = state, message, done, total
+			j.State, j.Message = state, message
+			if state != "installing" {
+				j.Done, j.Total = done, total
+			}
 			s.records[key] = j
-		}
-		slot := s.downloads
-		if p.JetCode == "" {
-			slot = s.brewSlot
 		}
 		select {
 		case <-ctx.Done():
 			j.State, j.Message = "cancelled", "已取消"
 			return
-		case slot <- struct{}{}:
-			defer func() { <-slot }()
+		case s.downloads <- struct{}{}:
+			defer func() { <-s.downloads }()
 		}
 		var taskErr error
-		if p.JetCode != "" {
-			j.File, taskErr = downloadJetBrains(ctx, p, s.dir, report)
+		if downloadOnly {
+			j.File, taskErr = source.download(ctx, s.dir, report)
+			j.Message = "安装包已下载，现有应用未更改"
 		} else {
-			taskErr = install(ctx, brewPath(), p, report)
+			j.File, j.Message, taskErr = s.run(ctx, p, source, brew, report)
 		}
 		switch {
 		case taskErr == nil:
-			j.State, j.Message = "success", "安装完成"
-			if p.JetCode != "" {
-				j.Message = "下载完成 · SHA-256 校验通过"
-			}
+			j.State = "success"
 		case ctx.Err() != nil:
 			j.State, j.Message = "cancelled", "已取消"
 		default:
@@ -204,65 +216,4 @@ func (s *Service) Shutdown() {
 	}
 	s.mu.Unlock()
 	s.wg.Wait()
-}
-
-type reporter func(state, message string, done, total int64)
-
-// Keep only enough output for an actionable error. No terminal and no password
-// prompt. brew handles the package definitions, dependencies and checksums.
-type tailLog []byte
-
-func (w *tailLog) Write(p []byte) (int, error) {
-	*w = append(*w, p...)
-	if len(*w) > 4096 {
-		*w = (*w)[len(*w)-4096:]
-	}
-	return len(p), nil
-}
-
-func brewArgs(p desktop.Product) []string {
-	args := []string{"install"}
-	if p.Cask {
-		args = append(args, "--cask")
-	}
-	return append(args, p.BrewPackage)
-}
-
-// A .pkg cask needs a password prompt, which a background job cannot provide.
-func checkBrewInstall(p desktop.Product, cmdPath string) error {
-	switch {
-	case p.BrewPackage == "":
-		return errors.New("请通过软件详情中的官网获取此应用")
-	case p.RequiresAdmin:
-		return errors.New("此安装包需要管理员授权，请在终端或通过官网安装")
-	case cmdPath == "":
-		return errors.New("未找到 Homebrew，可通过软件详情中的官网安装")
-	}
-	return nil
-}
-
-func install(ctx context.Context, cmdPath string, p desktop.Product, report reporter) error {
-	if err := checkBrewInstall(p, cmdPath); err != nil {
-		return err
-	}
-	report("installing", "Homebrew 正在安装 "+p.Name, 0, 0)
-	ctx, cancel := context.WithTimeout(ctx, 30*time.Minute)
-	defer cancel()
-	cmd := exec.CommandContext(ctx, cmdPath, brewArgs(p)...)
-	cmd.Dir = "/"
-	cmd.WaitDelay = 2 * time.Second
-	cmd.Env = append(os.Environ(), "HOMEBREW_NO_AUTO_UPDATE=1", "HOMEBREW_NO_ANALYTICS=1", "HOMEBREW_NO_INSTALL_CLEANUP=1", "HOMEBREW_NO_ENV_HINTS=1", "NONINTERACTIVE=1", "PATH=/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin")
-	var tail tailLog
-	cmd.Stdout, cmd.Stderr = io.Writer(&tail), io.Writer(&tail)
-	if err := cmd.Run(); err != nil {
-		if ctx.Err() != nil {
-			return ctx.Err()
-		}
-		message := strings.TrimSpace(strings.ToValidUTF8(string(tail), ""))
-		if i := strings.LastIndex(message, "Error:"); i >= 0 {
-			message = message[i:]
-		}
-		return fmt.Errorf("安装失败（%v）%s", err, message)
-	}
-	return nil
 }

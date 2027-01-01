@@ -2,47 +2,58 @@ package devkit
 
 import (
 	"context"
+	"io"
 	"net/http"
 	"os"
 	"runtime"
+	"strings"
 	"testing"
 	"time"
 )
 
-// Opt in to reach the real vendor. Only reads release metadata, checksums and
-// response headers; it neither downloads the disk images nor runs installers.
-func TestLiveJetBrains(t *testing.T) {
+// Check release metadata and a small response range, without running installers.
+func TestLiveDownloads(t *testing.T) {
 	if os.Getenv("DEVKIT_LIVE") != "1" {
-		t.Skip("set DEVKIT_LIVE=1 to contact JetBrains")
+		t.Skip("set DEVKIT_LIVE=1 to contact software vendors")
 	}
-	for _, p := range catalog {
-		if p.JetCode == "" {
-			continue
-		}
-		t.Run(p.Key, func(t *testing.T) {
+	arch := runtime.GOARCH
+	if override := os.Getenv("DEVKIT_ARCH"); override != "" {
+		arch = override
+	}
+	for _, entry := range downloadList {
+		t.Run(entry.key, func(t *testing.T) {
 			t.Parallel()
-			ctx, cancel := context.WithTimeout(t.Context(), 55*time.Second)
+			ctx, cancel := context.WithTimeout(t.Context(), 90*time.Second)
 			defer cancel()
-			a, err := latest(ctx, p.JetCode, runtime.GOARCH)
+			s, ok := sourceFor(entry.key, arch)
+			if !ok {
+				t.Fatalf("no download for %s", arch)
+			}
+			a, err := s.latest(ctx)
 			if err != nil {
 				t.Fatal(err)
 			}
-			if _, err = checksum(ctx, a.ChecksumLink); err != nil {
-				t.Fatal(err)
-			}
-			req, err := http.NewRequestWithContext(ctx, http.MethodHead, a.Link, nil)
+			req, err := http.NewRequestWithContext(ctx, http.MethodGet, a.Link, nil)
 			if err != nil {
 				t.Fatal(err)
 			}
-			res, err := downloadsClient.Do(req)
+			req.Header.Set("Range", "bytes=0-63")
+			resp, err := s.request(req)
 			if err != nil {
 				t.Fatal(err)
 			}
-			defer res.Body.Close()
-			if res.StatusCode != 200 || (res.ContentLength > 0 && res.ContentLength != a.Size) {
-				t.Fatalf("HEAD %d, length %d expected %d", res.StatusCode, res.ContentLength, a.Size)
+			defer resp.Body.Close()
+			var first [64]byte
+			if _, err := io.ReadFull(resp.Body, first[:]); err != nil {
+				t.Fatal(err)
 			}
-			t.Logf("OK: %s (%d bytes)", a.Link, a.Size)
+			if strings.HasPrefix(resp.Header.Get("Content-Type"), "text/") || first[0] == '<' {
+				t.Fatal("got a web page instead of a package")
+			}
+			if resp.StatusCode == 200 && a.Size > 0 && resp.ContentLength > 0 && resp.ContentLength != a.Size {
+				t.Fatalf("length %d expected %d", resp.ContentLength, a.Size)
+			}
+			t.Logf("%s %s (%s)", arch, s.filename(a), resp.Request.URL.Hostname())
 		})
 	}
 }

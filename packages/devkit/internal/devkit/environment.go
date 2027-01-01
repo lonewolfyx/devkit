@@ -25,7 +25,7 @@ func commandDirs(home string) []string {
 		}
 	}
 	if home != "" {
-		for _, sub := range []string{".local/bin", "Library/pnpm", ".volta/bin", ".local/share/mise/shims", ".asdf/shims", ".bun/bin", ".npm-global/bin"} {
+		for _, sub := range []string{".local/bin", "Library/pnpm/bin", "Library/pnpm", ".volta/bin", ".local/share/mise/shims", ".asdf/shims", ".bun/bin", ".npm-global/bin"} {
 			dirs = append(dirs, filepath.Join(home, sub))
 		}
 		versions, _ := filepath.Glob(filepath.Join(home, ".nvm/versions/node/v*/bin"))
